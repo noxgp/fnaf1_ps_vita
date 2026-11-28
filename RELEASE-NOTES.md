@@ -1,6 +1,6 @@
 # Update 7 (v1.0.7)
 
-Vita app version `00.37` · Title ID `FNAFSCN01`
+Vita app version `00.29` · Title ID `FNAFSCN01`
 
 - The active camera gets priority when loading textures. Rapid switches no longer restart an active white transition, and full-screen static is bounded when a feed is still loading. Speculative jumpscare and Foxy frame requests use less of the shared texture cache.
 - The night card can appear while optional transition frames load. The menu music continues during the New Game newspaper and stops when the night card begins. Touching the screen lets the newspaper, night card and ending play through.
@@ -9,7 +9,7 @@ Vita app version `00.37` · Title ID `FNAFSCN01`
 - The camera map uses the Android Radar portraits and a slower blink for the YOU marker. The 5 AM to 6 AM roll and the ending fade have been adjusted.
 - The main menu shows `Update 7 (v1.0.7)` below `Ported by nox`.
 
-The build uses the existing game data and saves. Automated checks passed for build `00.37`. Camera performance on Nights 5 and 6, Custom Night after an idle menu, and the audio transition still need a physical Vita check. [Testing details](docs/TESTING.md)
+The build uses the existing game data and saves. Automated checks passed for build `00.29`. Camera performance on Nights 5 and 6, Custom Night after an idle menu, and the audio transition still need a physical Vita check. [Testing details](docs/TESTING.md)
 
 ---
 

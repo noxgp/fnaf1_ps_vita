@@ -6,11 +6,11 @@ The port uses a game-specific native runtime written in C, with GXM rendering an
 
 **This repository contains no game files.** You need your own legally obtained copy of the FNaF 1 Android APK.
 
-**Release** · `v1.0.6 (Update 6)` · **Vita application version** · `00.28` · **Title ID** · `FNAFSCN01`
+**Stable release** · `v1.0.6 (Update 6)` · **Vita application version** · `00.28` · **Title ID** · `FNAFSCN01`
 
 [Download Update 6](https://github.com/noxgp/fnaf1_ps_vita/releases/tag/v1.0.6) · [Patch notes](RELEASE-NOTES.md)
 
-Update 7 (v1.0.7, Vita build `00.37`) is in the source tree. [Update 7 notes](RELEASE-NOTES.md#update-7-v107) · [Testing status](docs/TESTING.md#update-7-v107--app_ver-0037)
+Update 7 (v1.0.7, Vita build `00.29`) is available as a pre-release. [Download Update 7](https://github.com/noxgp/fnaf1_ps_vita/releases/tag/v1.0.7) · [Update 7 notes](RELEASE-NOTES.md#update-7-v107) · [Testing status](docs/TESTING.md#update-7-v107--app_ver-0029)
 
 ## Features
 

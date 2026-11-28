@@ -1,6 +1,6 @@
 # Release validation
 
-## Update 7 (v1.0.7 / APP_VER 00.37)
+## Update 7 (v1.0.7 / APP_VER 00.29)
 
 - Python format tests and ARM core, renderer, asset reader, audio and UI regressions passed. The VPK passed its archive and metadata checks.
 - Regression checks cover rapid camera selection, a cold feed after the static grace period, a night card with an optional frame missing, door lights while panning, monitor touch holds, Radar portraits, and the menu music stop at the night card.
