@@ -1,5 +1,11 @@
 # Release validation
 
+## Update 7 (v1.0.7 / APP_VER 00.37)
+
+- Python format tests and ARM core, renderer, asset reader, audio and UI regressions passed. The VPK passed its archive and metadata checks.
+- Regression checks cover rapid camera selection, a cold feed after the static grace period, a night card with an optional frame missing, door lights while panning, monitor touch holds, Radar portraits, and the menu music stop at the night card.
+- Physical Vita verification is pending. Check camera switching and frame rate through Nights 5 and 6, Custom Night after sitting in the menu, and the menu music through the full New Game newspaper.
+
 ## Update 6 (v1.0.6 / APP_VER 00.28)
 
 - Python format tests and the ARM core, renderer, asset reader, audio and UI regressions passed.

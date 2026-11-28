@@ -7,7 +7,7 @@
 #include <string.h>
 int capture_commands[96][7], capture_count;
 unsigned char capture_demanded[8192];
-unsigned char capture_warmed[8192];
+unsigned char capture_warmed[8192], capture_prefetched[8192];
 int capture_focus_handle = -1;
 void gpu_queue_reset(int display) {
     (void)display;
@@ -15,6 +15,7 @@ void gpu_queue_reset(int display) {
     capture_focus_handle = -1;
     memset(capture_demanded, 0, sizeof(capture_demanded));
     memset(capture_warmed, 0, sizeof(capture_warmed));
+    memset(capture_prefetched, 0, sizeof(capture_prefetched));
 }
 void gpu_queue_discard_draws(void) {
     capture_count = 0;
@@ -37,7 +38,8 @@ void gpu_queue_image(int handle, float x, float y, float w, float h, unsigned co
 }
 int capture_missing_handle = -1, capture_resident_count;
 void gpu_queue_prefetch(int handle) {
-    (void)handle;
+    if (handle >= 0 && handle < 8192)
+        capture_prefetched[handle] = 1;
 }
 void gpu_queue_warm(int handle) {
     if (handle >= 0 && handle < 8192)

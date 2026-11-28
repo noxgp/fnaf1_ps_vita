@@ -648,7 +648,12 @@ int run_game_checks(void) {
     CHECK(game_light_visible(&g, 0) && sound(-2, A_DOOR_LIGHT, 100) &&
               !sound(1, A_DOOR_LIGHT, 100),
           192);
+    g.pan = 160;
+    game_input(&g, IN_LIGHT, 0, 0);
+    CHECK(g.light[0] && !g.light[1], 256);
     g.pan = OFFICE_PAN_MAX;
+    game_input(&g, 0, 0, 0);
+    CHECK(g.light[0] && !g.light[1], 257);
     game_input(&g, IN_LIGHT, 0, 0);
     CHECK(g.light[1] && game_light_visible(&g, 1) && !g.light[0], 170);
     g.sound_count = 0;
@@ -687,6 +692,10 @@ int run_game_checks(void) {
     start(1);
     game_select_camera(&g, 10);
     CHECK(g.camera_cut_ms == CAMERA_CUT_MS && !g.static_ms, 180);
+    g.camera_cut_ms -= 60;
+    game_select_camera(&g, 0);
+    CHECK(g.camera == 0 && g.camera_cut_ms == CAMERA_CUT_MS - 60, 258);
+    game_select_camera(&g, 10);
     g.pan = 0;
     game_input(&g, IN_R, 0, 0);
     step(200);

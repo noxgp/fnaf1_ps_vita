@@ -419,15 +419,19 @@ void gpu_queue_warm(int handle) {
 void gpu_queue_prepare(void) {
     uint64_t t = sceKernelGetSystemTimeWide();
     asset_stream_retain_requests(needed);
+    int warm_can_evict = -1;
     for (int i = 0; i < SLOT_COUNT; ++i)
         if (needed[i]) {
             if (cache[i].texture) {
                 cache[i].last = serial;
                 continue;
             }
-            if (needed[i] == 3 && total_bytes + estimate_bytes(i) > CACHE_LIMIT &&
-                oldest_unused(0) < 0)
-                continue;
+            if (needed[i] == 3 && total_bytes + estimate_bytes(i) > CACHE_LIMIT) {
+                if (warm_can_evict < 0)
+                    warm_can_evict = oldest_unused(0) >= 0;
+                if (!warm_can_evict)
+                    continue;
+            }
             if (needed[i] >= 2 || total_bytes + estimate_bytes(i) <= CACHE_LIMIT)
                 asset_stream_request(i, needed[i] == 4 ? 2 : needed[i] == 2 ? 1 : 0);
         }

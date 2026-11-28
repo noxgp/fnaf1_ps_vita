@@ -21,15 +21,15 @@ static const AndroidText *caption(int object, int paragraph) {
             return &android_texts[i];
     return NULL;
 }
-static void image_at(int handle, float x, float y, unsigned color) {
+static void image_at(int handle, float x, float y, unsigned color, int perspective) {
     const ImageDef *im = scene_image(handle);
     if (!im)
         return;
     gpu_queue_image(handle, (x - im->hotspot_x) * .75f, 2 + (y - im->hotspot_y) * .75f,
-                    im->width * .75f, im->height * .75f, color, 0);
+                    im->width * .75f, im->height * .75f, color, perspective);
 }
 static void object_at(int object, int animation, int frame, float x, float y) {
-    image_at(scene_art(object, animation, frame), x, y, 0xffffffffu);
+    image_at(scene_art(object, animation, frame), x, y, 0xffffffffu, 0);
 }
 static void original(int scene, int object, int animation, int frame) {
     const AndroidWidget *w = widget(scene, object);
@@ -63,19 +63,19 @@ static unsigned hash(unsigned x) {
     x *= 0x846ca68bu;
     return x ^ (x >> 16);
 }
-static void background(unsigned ms) {
+static void background(unsigned ms, int perspective) {
     unsigned roll = hash(ms / 80 + 17) % 100;
     int a = roll == 99 ? 14 : roll == 98 ? 13 : roll == 97 ? 12 : 0;
-    image_at(scene_art(10, a, 0), 0, 0, 0x00ffffffu | (255 - hash(ms / 300 + 31) % 180) << 24);
+    image_at(scene_art(10, a, 0), 0, 0, 0x00ffffffu | (255 - hash(ms / 300 + 31) % 180) << 24, perspective);
     image_at(scene_art(9, 0, (int)(ms / 21)), 0, 0,
-             0x00ffffffu | (155 - hash(ms / 80 + 71) % 100) << 24);
+             0x00ffffffu | (155 - hash(ms / 80 + 71) % 100) << 24, perspective);
     /* Original stretched static bands remain below buttons and text. */
-    gpu_queue_image(scene_art(18, 0, 0), 0, (float)((ms / 5) % 620) - 38, 960, 24, 0x16ffffffu, 0);
+    gpu_queue_image(scene_art(18, 0, 0), 0, (float)((ms / 5) % 620) - 38, 960, 24, 0x16ffffffu, perspective);
     if (hash(ms / 300 + 73) % 3 != 1) {
         int h = scene_art(17, 0, (int)(ms / 200));
         const ImageDef *im = scene_image(h);
         if (im)
-            gpu_queue_image(h, 0, 2 - im->hotspot_y * .75f, 960, im->height * .75f, 0x30ffffffu, 0);
+            gpu_queue_image(h, 0, 2 - im->hotspot_y * .75f, 960, im->height * .75f, 0x30ffffffu, perspective);
     }
     /* Eight static textures and four Freddy faces fit together in the cache. */
     for (int f = 0; f < 8; ++f)
@@ -112,7 +112,7 @@ static int title_object(int action) {
     return ids[action];
 }
 static void title(const Game *g, unsigned ms, int confirm) {
-    background(ms);
+    background(ms, 0);
     if (confirm) {
         string_original(3, 42, 0);
         original(3, 36, 0, 0);
@@ -302,13 +302,15 @@ void android_menu_night_card(int night) {
     original(4, 46, night_animation(night), 0);
 }
 int android_menu_night_card_ready(int night) {
-    if (!gpu_texture_ready(FADE_TEXTURE) || !gpu_texture_ready(scene_art(45, 0, 0)) ||
-        !gpu_texture_ready(scene_art(46, night_animation(night), 0)))
-        return 0;
-    for (int f = 0; f < scene_art_count(NIGHT_FLASH_OBJECT, 0); ++f)
-        if (!gpu_texture_ready(scene_art(NIGHT_FLASH_OBJECT, 0, f)))
-            return 0;
-    return 1;
+    return gpu_texture_ready(FADE_TEXTURE) && gpu_texture_ready(scene_art(45, 0, 0)) &&
+           gpu_texture_ready(scene_art(46, night_animation(night), 0));
+}
+static void keep_night_cards(void) {
+    gpu_queue_resident(scene_art(45, 0, 0));
+    for (int night = 1; night <= 7; ++night)
+        gpu_queue_resident(scene_art(46, night_animation(night), 0));
+    gpu_queue_resident(scene_art(LOADING_CLOCK_OBJECT, 0, 0));
+    gpu_queue_resident(FADE_TEXTURE);
 }
 void android_menu_loading_clock(void) {
     /* Sprite and anchor of Active 173 in the Android 10-wait scene. */
@@ -317,6 +319,10 @@ void android_menu_loading_clock(void) {
 /* While the warning draws, report whether the first complete menu frame is ready. */
 int android_menu_prepare(const Game *g, unsigned ms) {
     int p = g->phase;
+    keep_night_cards();
+    if (p != G_INTRO || g->phase_ms < 250)
+        for (int f = 0; f < scene_art_count(NIGHT_FLASH_OBJECT, 0); ++f)
+            gpu_queue_prefetch(scene_art(NIGHT_FLASH_OBJECT, 0, f));
     if (p == G_WARNING) {
         int warning_ready = android_menu_warning_ready();
         title(g, 0, 0);
@@ -332,11 +338,6 @@ int android_menu_prepare(const Game *g, unsigned ms) {
     }
     if (p == G_TITLE || p == G_CONFIRM_NEW) {
         title(g, ms, p == G_CONFIRM_NEW);
-        gpu_queue_warm(scene_art(45, 0, 0));
-        gpu_queue_warm(scene_art(46, 0, 0));
-        gpu_queue_warm(scene_art(46, night_animation(g->save.next_night), 0));
-        gpu_queue_warm(scene_art(LOADING_CLOCK_OBJECT, 0, 0));
-        gpu_queue_resident(FADE_TEXTURE);
         if (p == G_TITLE)
             fade(fade_alpha(g->phase_ms, 0, 500, 0));
         return 0;
@@ -346,30 +347,31 @@ int android_menu_prepare(const Game *g, unsigned ms) {
             android_menu_loading_clock();
             return 0;
         }
-        gpu_queue_warm(scene_art(LOADING_CLOCK_OBJECT, 0, 0));
         int frames = scene_art_count(NIGHT_FLASH_OBJECT, 0);
-        for (int f = 0; f < frames; ++f)
-            gpu_queue_resident(scene_art(NIGHT_FLASH_OBJECT, 0, f));
-        if (android_menu_night_card_ready(g->night))
-            android_menu_night_card(g->night);
-        else {
-            gpu_queue_resident(scene_art(45, 0, 0));
-            gpu_queue_resident(scene_art(46, night_animation(g->night), 0));
+        if (!android_menu_night_card_ready(g->night)) {
+            gpu_queue_focus(scene_art(45, 0, 0));
+            gpu_queue_focus(scene_art(46, night_animation(g->night), 0));
+            gpu_queue_focus(FADE_TEXTURE);
+            android_menu_loading_clock();
             return 0;
         }
-        fade(fade_alpha(g->phase_ms, NIGHT_CARD_DURATION_MS, WARNING_FADE_MS, 0));
+        android_menu_night_card(g->night);
+        fade(fade_alpha(g->phase_ms, NIGHT_CARD_DURATION_MS, WARNING_FADE_MS,
+                        NIGHT_CARD_FADE_OUT_MS));
         int frame = (int)(g->phase_ms * NIGHT_FLASH_FPS / 1000);
         if (frame < frames) {
             int h = scene_art(NIGHT_FLASH_OBJECT, 0, frame);
             const ImageDef *im = scene_image(h);
-            if (im)
+            if (!gpu_texture_ready(h))
+                gpu_queue_warm(h);
+            else if (im)
                 gpu_queue_image(h, 0, 2 - im->hotspot_y * .75f, 960, im->height * .75f,
                                 0xffffffffu, 0);
         }
         return 0;
     }
     if (p != G_CUSTOM)
-        background(ms);
+        background(ms, p == G_OPTIONS && g->save.options.perspective);
     if (p == G_OPTIONS)
         options(g);
     else if (p == G_AUDIO_OPTIONS)
@@ -413,10 +415,8 @@ void android_menu_touch(Game *g, int x, int y) {
     /* Coordinates enter in the 960x540 game viewport, matching display transforms. */
     x = x * 4 / 3;
     y = (y - 2) * 4 / 3;
-    if (g->phase == G_WARNING || g->phase == G_INTRO) {
-        game_input(g, IN_OK, 0, 0);
+    if (g->phase == G_WARNING || g->phase == G_INTRO)
         return;
-    }
     if (g->phase == G_TITLE) {
         int n = 4 + (g->save.unlocked >= 6) + (g->save.unlocked >= 7);
         for (int i = 0; i < n; ++i)

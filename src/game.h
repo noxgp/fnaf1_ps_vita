@@ -40,7 +40,8 @@ enum {
     IN_DIRECT_MONITOR = 8192,
     IN_DIRECT_DOOR = 16384,
     IN_DIRECT_LIGHT = 32768,
-    IN_DIRECT_MUTE = 65536
+    IN_DIRECT_MUTE = 65536,
+    IN_TOUCH_MONITOR_HELD = 131072
 };
 enum {
     WARNING_FADE_MS = 1000,
@@ -49,7 +50,12 @@ enum {
     NEWSPAPER_FADE_MS = 2000,
     NEWSPAPER_DURATION_MS = 7000 + NEWSPAPER_FADE_MS,
     NIGHT_CARD_DURATION_MS = (130 * 1000 + 59) / 60,
-    NIGHT_INTRO_DURATION_MS = NIGHT_CARD_DURATION_MS + 300
+    NIGHT_INTRO_DURATION_MS = NIGHT_CARD_DURATION_MS + 300,
+    NIGHT_CARD_FADE_OUT_MS = 300,
+    WIN_ROLL_MS = 750,
+    WIN_DURATION_MS = 9000,
+    ENDING_HOLD_MS = 15000,
+    ENDING_FADE_MS = 1417
 };
 enum { CONTROL_CONTEXTUAL, CONTROL_CLASSIC, CONTROL_CUSTOM, CONTROL_LAYOUT_COUNT };
 enum { BUTTON_NONE, BUTTON_CROSS, BUTTON_CIRCLE, BUTTON_SQUARE, BUTTON_TRIANGLE,
@@ -88,7 +94,7 @@ typedef struct {
     int phone_muted, phone_finished, pause_action, killer, golden, picture, outage_stage, cheated, dirty, quit, diagnostics,
         extras_tab, pan_speed, pan_fraction, camera_flicker, camera_twitch;
     int halloween, hallucination_roll, startup_roll, dead_roll, last_freddy_position, murmur_volume,
-        event_volumes[24], side_attack_armed, binding_capture, door_seen[2], light_flicker;
+        event_volumes[24], side_attack_armed, binding_capture, door_seen[2], light_flicker, monitor_touch_held;
     uint32_t rng, elapsed, phase_ms, hour_ms, drain_ms, passive_ms, move_ms[4], freddy_wait, fox_ms,
         inside_ms[2], side_visited[2], golden_ms, outage_roll, static_ms, camera_cut_ms,
         door_ms[2], monitor_ms, monitor_opened_ms,

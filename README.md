@@ -10,6 +10,8 @@ The port uses a game-specific native runtime written in C, with GXM rendering an
 
 [Download Update 6](https://github.com/noxgp/fnaf1_ps_vita/releases/tag/v1.0.6) · [Patch notes](RELEASE-NOTES.md)
 
+Update 7 (v1.0.7, Vita build `00.37`) is in the source tree. [Update 7 notes](RELEASE-NOTES.md#update-7-v107) · [Testing status](docs/TESTING.md#update-7-v107--app_ver-0037)
+
 ## Features
 
 - Nights 1–5, Night 6 and Custom Night

@@ -242,7 +242,8 @@ void game_select_camera(Game *g, int camera) {
         return;
     g->camera = camera;
     g->camera_selected_ms = g->elapsed;
-    g->camera_cut_ms = CAMERA_CUT_MS;
+    if (!g->camera_cut_ms)
+        g->camera_cut_ms = CAMERA_CUT_MS;
     g->static_ms = 0;
     game_sound(g, 11, 7, 0, 60);
 }
@@ -476,13 +477,13 @@ void game_input(Game *g, unsigned pressed, unsigned held, int analog) {
                 g->save.next_night = 1;
                 g->dirty = 1;
                 phase(g, G_NEWSPAPER);
-                stop_all(g);
             } else
                 title(g);
         }
         return;
     }
     if (g->phase == G_PLAY) {
+        g->monitor_touch_held = (held & IN_TOUCH_MONITOR_HELD) != 0;
         if (!g->monitor && g->side_attack_armed)
             return;
         if (pressed & (IN_PAUSE | IN_HELP))
@@ -531,8 +532,6 @@ void game_input(Game *g, unsigned pressed, unsigned held, int analog) {
                              control_input(g, side == 0 ? CONTROL_LEFT_DOOR : CONTROL_RIGHT_DOOR);
         unsigned light_keys = IN_DIRECT_LIGHT | control_input(g, CONTROL_LIGHT) |
                               control_input(g, side == 0 ? CONTROL_LEFT_LIGHT : CONTROL_RIGHT_LIGHT);
-        if (side < 0 || g->jam[side] || g->light[1 - side])
-            set_light(g, -1);
         if (side >= 0) {
             if (g->jam[side]) {
                 if (pressed & (door_keys | light_keys))
@@ -571,7 +570,13 @@ void game_input(Game *g, unsigned pressed, unsigned held, int analog) {
     }
     if (g->phase == G_SCARE || g->phase == G_WIN)
         return;
-    if (g->phase == G_DEAD || g->phase == G_ENDING) {
+    if (g->phase == G_ENDING) {
+        if ((pressed & IN_OK) && g->phase_ms >= ENDING_FADE_MS &&
+            g->phase_ms < ENDING_HOLD_MS)
+            g->phase_ms = ENDING_HOLD_MS;
+        return;
+    }
+    if (g->phase == G_DEAD) {
         if (pressed & IN_OK)
             title(g);
         return;
@@ -769,9 +774,9 @@ void game_tick(Game *g, unsigned ms) {
         return;
     }
     if (g->phase == G_WIN) {
-        if (g->phase_ms >= 3000 && g->phase_ms - ms < 3000)
+        if (g->phase_ms >= WIN_ROLL_MS && g->phase_ms - ms < WIN_ROLL_MS)
             game_sound(g, 33, 3, 0, 80);
-        if (g->phase_ms >= 9000) {
+        if (g->phase_ms >= WIN_DURATION_MS) {
             if (g->night >= 5) {
                 phase(g, G_ENDING);
                 game_sound(g, 30, 3, 1, 100);
@@ -780,8 +785,11 @@ void game_tick(Game *g, unsigned ms) {
         }
         return;
     }
-    if (g->phase == G_ENDING)
+    if (g->phase == G_ENDING) {
+        if (g->phase_ms >= ENDING_HOLD_MS + ENDING_FADE_MS)
+            title(g);
         return;
+    }
     g->elapsed += ms;
     g->hour_ms += ms;
     g->camera_scan = (g->camera_scan + ms * 60) % 840000;

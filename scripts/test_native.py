@@ -34,9 +34,13 @@ for section in sections:
         end = strings.find(b"\0", name)
         symbols[strings[name:end].decode("ascii", "replace")] = address
 machine = Uc(UC_ARCH_ARM, UC_MODE_ARM)
-start = min(item[0] for item in segments) & ~4095
-end = (max(item[0] + item[3] for item in segments) + 4095) & ~4095
-machine.mem_map(start, end - start)
+mapped_end = 0
+for address, _, _, memory_size in sorted(segments):
+    start = max(address & ~4095, mapped_end)
+    end = (address + memory_size + 4095) & ~4095
+    if end > start:
+        machine.mem_map(start, end - start)
+        mapped_end = end
 for address, offset, file_size, memory_size in segments:
     machine.mem_write(address, data[offset:offset + file_size])
 machine.mem_map(0x08000000, 2 * 1024 * 1024)
@@ -58,6 +62,6 @@ elif 'asset_checks' in os.environ.get('FNAF_CHECK_ELF',''):
 elif 'renderer_checks' in os.environ.get('FNAF_CHECK_ELF',''):
     print('Renderer ARM checks passed: shared sprite pages, crop UVs with/without perspective, page ownership/eviction protection, asynchronous misses, fences and bounded cache (mock GPU; no device FPS measurement).')
 elif 'game_capture' in os.environ.get('FNAF_CHECK_ELF',''):
-    print('Android UI ARM checks passed: first-ready camera image, neighbor warming, resident noise, interpolated doors without double images, office preload and prior power-out/touch checks (no Vita OS/GPU emulation).')
+    print('Android UI ARM checks passed: bounded camera static, feed priority, cold night cards, original radar portraits, monitor touch hold, and interpolated doors (no Vita OS/GPU emulation).')
 else:
     print("Native ARM regression checks passed: legacy runtime/audio plus game clock, AI attacks, power, all night endings, options and save validation (no Vita OS/GPU/audio-device emulation).")

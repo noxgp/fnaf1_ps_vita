@@ -210,7 +210,9 @@ int main(void) {
                 accum -= SIMULATION_STEP_MS;
             }
         loading = runtime_loading();
-        int pause = (loading && !(game.phase == G_TITLE && title_audio_enabled)) ||
+        int keep_menu_audio = title_audio_enabled &&
+                              (game.phase == G_TITLE || game.phase == G_NEWSPAPER);
+        int pause = (loading && !keep_menu_audio) ||
                     game.phase == G_PAUSE || game.phase == G_HELP ||
                     ((game.phase == G_OPTIONS || game.phase == G_AUDIO_OPTIONS ||
                       game.phase == G_CONTROL_OPTIONS) && game.options_parent == G_PAUSE);
