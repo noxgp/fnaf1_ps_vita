@@ -5,8 +5,9 @@ Vita app version `00.30` · Title ID `FNAFSCN01`
 Thanks to everyone who tested Update 7 and shared comparison clips and screenshots.
 
 - The office pans faster with the analog stick, D-pad and touchscreen. The office, camera feeds and Options background use a stronger panorama curve based on the Android effect.
-- Camera changes keep the last available feed and its room name visible while the selected feed loads. The first feed preloads as the night starts.
-- The monitor preloads neighboring feeds and keeps the white transition, camera buttons, and recording indicator ready during the night.
+- Camera switches show the selected room with the white transition. Full-resolution feeds have a dedicated cache in Vita memory, alongside the office textures.
+- The clock in the lower-right corner stays visible while the game prepares camera feeds, monitor effects, doors, lights, and gameplay audio. The clock sits six pixels farther left.
+- When a texture fails to load, the game reports the unreadable file or a graphics memory error.
 - **Options → Vita Options** groups the panorama strength, button layouts and remapping, and diagnostics. Choose **Soft** for the Update 7 curve or **Strong** for the Update 8 curve.
 - The on-screen monitor bar hides while you hold the Vita button assigned to the monitor, as well as during touch holds and monitor animation.
 - In menus, dragging highlights items. Releasing a tap confirms the item after a short delay so the selection arrows are visible. Button confirmations use the same delay.

@@ -629,7 +629,7 @@ int run_presentation_checks(void) {
     view();
     CHECK(count(41) == 1 && !count(37) && capture_focus_handle == 37, 119);
     capture_missing_handle = -1;
-    g.camera = 10;
+    game_select_camera(&g, 10);
     int cold = scene_art(51, game_camera_animation(&g), 0);
     capture_missing_handle = cold;
     view();
@@ -637,17 +637,18 @@ int run_presentation_checks(void) {
     for (int i = 0; i < capture_count; ++i)
         if (capture_commands[i][0] == noise && capture_commands[i][5] == (int)0xffffffffu)
             opaque = 1;
-    CHECK(!opaque && count(41) && count(scene_art(87, camera_map[3].label, 0)) &&
+    CHECK(!opaque && count(607) && !count(41) && count(scene_art(87, camera_map[10].label, 0)) &&
               capture_focus_handle == cold, 120);
     g.elapsed = 12000;
+    g.camera_cut_ms = 0;
     view();
     for (int i = 0; i < capture_count; ++i)
         if (capture_commands[i][0] == noise)
             CHECK((unsigned)capture_commands[i][5] != 0xffffffffu, 186);
-    CHECK(capture_focus_handle == cold && count(41), 187);
+    CHECK(capture_focus_handle == cold && !count(41), 187);
     capture_missing_handle = -1;
     view();
-    CHECK(count(cold) && count(scene_art(87, camera_map[10].label, 0)), 200);
+    CHECK(count(cold) && !count(607) && count(scene_art(87, camera_map[10].label, 0)), 200);
     g.camera = 0;
     g.position[0] = 122;
     view();
@@ -656,6 +657,34 @@ int run_presentation_checks(void) {
     CHECK(capture_demanded[scene_art(51, game_camera_animation(&probe), 0)] &&
               capture_demanded[344] && capture_demanded[345],
           121);
+    night();
+    int stage = scene_art(51, game_camera_animation(&g), 0);
+    probe = g;
+    probe.camera = 1;
+    int dining = scene_art(51, game_camera_animation(&probe), 0);
+    g.phase = G_INTRO;
+    g.phase_ms = NIGHT_CARD_DURATION_MS;
+    capture_missing_handle = dining;
+    game_view_prepare(&g, 2000, 0, 0);
+    CHECK(capture_demanded[dining] && game_view_loading(&g) &&
+              capture_count == 1 && placed(482, 898, 494), 211);
+    capture_missing_handle = 608;
+    game_view_prepare(&g, 2200, 0, 0);
+    CHECK(capture_demanded[608] && game_view_loading(&g) &&
+              capture_count == 1 && placed(482, 898, 494), 215);
+    game_view_prepare(&g, 7000, 0, 0);
+    CHECK(!game_view_loading(&g), 214);
+    capture_missing_handle = -1;
+    game_view_prepare(&g, 7200, 0, 0);
+    CHECK(!game_view_loading(&g), 216);
+    g.phase = G_PLAY;
+    g.monitor = 1;
+    g.elapsed = 200;
+    view();
+    CHECK(count(stage) && !count(dining), 212);
+    game_select_camera(&g, 1);
+    view();
+    CHECK(count(dining) && !count(stage) && count(607), 213);
     night();
     g.door[0] = g.door[1] = 1;
     g.door_ms[0] = g.door_ms[1] = 76;
@@ -670,7 +699,7 @@ int run_presentation_checks(void) {
     night();
     g.night = 3;
     game_view_prepare(&g, 2000, 0, 1);
-    CHECK(capture_count == 1 && placed(482, 904, 494), 126);
+    CHECK(capture_count == 1 && placed(482, 898, 494), 126);
     g.phase = G_NEWSPAPER;
     capture_missing_handle = 574;
     CHECK(game_view_loading(&g), 168);
@@ -705,7 +734,7 @@ int run_presentation_checks(void) {
           171);
     g.phase_ms = NIGHT_CARD_DURATION_MS;
     view();
-    CHECK(capture_count == 1 && placed(482, 904, 494), 178);
+    CHECK(capture_count == 1 && placed(482, 898, 494), 178);
     g.phase = G_PLAY;
     g.monitor = 1;
     g.save.options.radar = 1;

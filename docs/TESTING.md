@@ -3,9 +3,10 @@
 ## Update 8 (v1.0.8 / APP_VER 00.30)
 
 - Python format tests and ARM core, renderer, asset reader, audio and UI regressions passed. The release VPK passed its archive and metadata checks.
-- Regression checks cover retained camera feeds when a newly selected image is cold, touch drag cancellation and confirmation delay, panorama geometry, matched pan speeds, cinematic input, monitor button holds, the 6 AM cheer, and the Game Over static and reveal.
-- The revised 00.30 VPK also passed checks for neighboring feed preloading, keeping monitor overlays ready, Vita Options navigation, and saving the selected panorama strength.
-- Physical Vita verification is pending. Check fast camera changes from a full night, menu gestures, and the timing of the 6 AM and Game Over transitions.
+- Camera checks cover full-resolution CAM 1A to CAM 1B switches, the white transition, and selecting a cold feed without showing the previous room.
+- Startup checks cover waiting on the lower-right clock for a camera feed or transition sprite, plus the clock's updated position. Renderer checks cover loading a camera texture into its separate cache while the regular texture cache is full.
+- The tests also cover Vita Options navigation, saved panorama strength, touch drag cancellation, cinematic input, monitor button holds, the 6 AM cheer, and the Game Over reveal.
+- Physical Vita verification of the revised VPK is pending. Check the first camera switch after the loading clock, rapid switches during a full night, and the first door and light activation.
 
 ## Update 7 (v1.0.7 / APP_VER 00.29)
 

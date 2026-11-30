@@ -18,16 +18,19 @@
 enum {
     SLOT_COUNT = ASSET_SLOTS,
     CACHE_LIMIT = 64 * 1024 * 1024,
+    CAMERA_CACHE_LIMIT = 32 * 1024 * 1024,
     FRAME_POOL = 3 * 1024 * 1024,
     FRAME_RESERVE = 256 * 1024
 };
 typedef struct {
     vita2d_texture *texture;
     unsigned bytes, last;
+    int camera;
 } Cached;
 static Cached cache[SLOT_COUNT];
 static unsigned char needed[SLOT_COUNT];
-static unsigned total_bytes, serial, errors;
+static unsigned char camera_handle[SLOT_COUNT];
+static unsigned cached_bytes[2], serial, errors;
 static vita2d_texture *font;
 typedef struct {
     int handle, perspective;
@@ -49,21 +52,26 @@ static void sync_gpu(void) {
 }
 
 static void release(int handle) {
-    total_bytes -= cache[handle].bytes;
+    cached_bytes[cache[handle].camera] -= cache[handle].bytes;
     vita2d_free_texture(cache[handle].texture);
     memset(&cache[handle], 0, sizeof(cache[handle]));
 }
 
-static int oldest_unused(int allow_warm) {
+static int cache_full(int camera, unsigned extra_bytes) {
+    unsigned limit = camera ? CAMERA_CACHE_LIMIT : CACHE_LIMIT;
+    return cached_bytes[camera] + extra_bytes > limit;
+}
+static int oldest_unused(int allow_warm, int camera) {
     /* Future scare frames yield to live controls/camera frames. Warming may
      * evict old unneeded pictures, but cannot displace another warm frame. */
     int oldest = -1;
     for (int i = 0; i < SLOT_COUNT; ++i)
-        if (cache[i].texture && needed[i] < 2 && (oldest < 0 || cache[i].last < cache[oldest].last))
+        if (cache[i].texture && cache[i].camera == camera && needed[i] < 2 &&
+            (oldest < 0 || cache[i].last < cache[oldest].last))
             oldest = i;
     if (oldest < 0 && allow_warm)
         for (int i = 0; i < SLOT_COUNT; ++i)
-            if (cache[i].texture && needed[i] == 3 &&
+            if (cache[i].texture && cache[i].camera == camera && needed[i] == 3 &&
                 (oldest < 0 || cache[i].last < cache[oldest].last))
                 oldest = i;
     return oldest;
@@ -84,21 +92,33 @@ static unsigned estimate_bytes(int handle) {
     }
     return ((((w + 7) & ~7u) * texture_pixel_bytes(handle) * h) + 0x3ffffu) & ~0x3ffffu;
 }
+static vita2d_texture *allocate_texture(int handle, const AssetBuffer *buffer, int main_memory) {
+    if (main_memory)
+        vita2d_texture_set_alloc_memblock_type(SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE);
+    vita2d_texture *texture = camera_noise_image(handle)
+               ? vita2d_create_empty_texture_format(buffer->width, buffer->height,
+                                                    SCE_GXM_TEXTURE_FORMAT_L8)
+               : vita2d_create_empty_texture(buffer->width, buffer->height);
+    if (main_memory)
+        vita2d_texture_set_alloc_memblock_type(SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW);
+    return texture;
+}
 static int upload_ready(int handle, int priority) {
     AssetBuffer b = {0};
     if (!asset_stream_take(handle, &b))
         return 0;
     unsigned pixel_bytes = texture_pixel_bytes(handle);
     unsigned bytes = ((((b.width + 7) & ~7u) * pixel_bytes * b.height) + 0x3ffffu) & ~0x3ffffu;
-    if (priority == 1 && total_bytes + bytes > CACHE_LIMIT) {
+    int camera = camera_handle[handle];
+    if (priority == 1 && cache_full(camera, bytes)) {
         asset_stream_release(&b);
         return 0;
     }
     sync_gpu();
     uint64_t start = sceKernelGetSystemTimeWide();
     int urgent = priority == 2 || priority == 4;
-    while (total_bytes + bytes > CACHE_LIMIT) {
-        int old = oldest_unused(urgent);
+    while (cache_full(camera, bytes)) {
+        int old = oldest_unused(urgent, camera);
         if (old < 0) {
             asset_stream_release(&b);
             if (urgent)
@@ -108,21 +128,18 @@ static int upload_ready(int handle, int priority) {
         release(old);
         ++current_stats.evictions;
     }
-    vita2d_texture *texture =
-        camera_noise_image(handle)
-            ? vita2d_create_empty_texture_format(b.width, b.height, SCE_GXM_TEXTURE_FORMAT_L8)
-            : vita2d_create_empty_texture(b.width, b.height);
+    /* A full room feed stays in GPU-mapped main memory alongside office textures in CDRAM. */
+    vita2d_texture *texture = allocate_texture(handle, &b, camera);
+    if (!texture && !camera && priority == 4)
+        texture = allocate_texture(handle, &b, 1);
     /* A tighter device allocation limit may be below our logical budget. */
     while (!texture) {
-        int old = oldest_unused(urgent);
+        int old = oldest_unused(urgent, camera);
         if (old < 0)
             break;
         release(old);
         ++current_stats.evictions;
-        texture =
-            camera_noise_image(handle)
-                ? vita2d_create_empty_texture_format(b.width, b.height, SCE_GXM_TEXTURE_FORMAT_L8)
-                : vita2d_create_empty_texture(b.width, b.height);
+        texture = allocate_texture(handle, &b, camera);
     }
     if (!texture) {
         asset_stream_release(&b);
@@ -142,8 +159,8 @@ static int upload_ready(int handle, int priority) {
                    b.width * pixel_bytes);
     vita2d_texture_set_filters(texture, SCE_GXM_TEXTURE_FILTER_LINEAR,
                                SCE_GXM_TEXTURE_FILTER_LINEAR);
-    cache[handle] = (Cached){texture, bytes, serial};
-    total_bytes += bytes;
+    cache[handle] = (Cached){texture, bytes, serial, camera};
+    cached_bytes[camera] += bytes;
     ++current_stats.loads;
     current_stats.upload_bytes += b.bytes;
     asset_stream_release(&b);
@@ -179,6 +196,7 @@ void gpu_reset_scene(void) {
             release(i);
     memset(cache, 0, sizeof(cache));
     memset(needed, 0, sizeof(needed));
+    memset(camera_handle, 0, sizeof(camera_handle));
     errors = 0;
 }
 void gpu_shutdown(void) {
@@ -355,9 +373,15 @@ void gpu_draw_scene(void) {
 unsigned gpu_asset_errors(void) {
     return errors + asset_stream_errors();
 }
+unsigned gpu_texture_errors(void) {
+    return errors;
+}
 int gpu_texture_ready(int handle) {
     return handle >= 0 && handle < SLOT_COUNT &&
            cache[sprite_texture_handle(handle)].texture != NULL;
+}
+int gpu_texture_failed(int handle) {
+    return handle >= 0 && handle < SLOT_COUNT && asset_stream_failed(sprite_texture_handle(handle));
 }
 int gpu_texture_dimensions(int handle, unsigned *width, unsigned *height) {
     if (!gpu_texture_ready(handle))
@@ -370,7 +394,7 @@ int gpu_texture_dimensions(int handle, unsigned *width, unsigned *height) {
 }
 void gpu_get_stats(GpuStats *s) {
     *s = last_stats;
-    s->cache_bytes = total_bytes;
+    s->cache_bytes = cached_bytes[0] + cached_bytes[1];
     s->pending = asset_stream_pending();
     s->read_us = asset_stream_read_us();
 }
@@ -421,42 +445,54 @@ void gpu_queue_warm(int handle) {
             needed[handle] = 3;
     }
 }
+void gpu_mark_camera_feed(int handle) {
+    if (handle >= 0 && handle < SLOT_COUNT)
+        camera_handle[sprite_texture_handle(handle)] = 1;
+}
 void gpu_queue_prepare(void) {
     uint64_t t = sceKernelGetSystemTimeWide();
     asset_stream_retain_requests(needed);
-    int warm_can_evict = -1;
+    int warm_can_evict[] = {-1, -1};
     for (int i = 0; i < SLOT_COUNT; ++i)
         if (needed[i]) {
             if (cache[i].texture) {
                 cache[i].last = serial;
                 continue;
             }
-            if (needed[i] == 3 && total_bytes + estimate_bytes(i) > CACHE_LIMIT) {
-                if (warm_can_evict < 0)
-                    warm_can_evict = oldest_unused(0) >= 0;
-                if (!warm_can_evict)
+            int camera = camera_handle[i];
+            int over_budget = cache_full(camera, estimate_bytes(i));
+            if (needed[i] == 3 && over_budget) {
+                if (warm_can_evict[camera] < 0)
+                    warm_can_evict[camera] = oldest_unused(0, camera) >= 0;
+                if (!warm_can_evict[camera])
                     continue;
             }
-            if (needed[i] >= 2 || total_bytes + estimate_bytes(i) <= CACHE_LIMIT)
+            if (needed[i] >= 2 || !over_budget)
                 asset_stream_request(i, needed[i] == 4 ? 2 : needed[i] == 2 ? 1 : 0);
         }
     const int order[] = {4, 2, 3, 1};
+    int focus_pending = 0;
     for (int pass = 0; pass < 4; ++pass) {
         int priority = order[pass];
+        if ((priority == 1 || priority == 3) && focus_pending)
+            break;
         for (int i = 0; i < SLOT_COUNT; ++i)
             if (needed[i] == priority && !cache[i].texture) {
+                int camera = camera_handle[i];
+                unsigned estimate = estimate_bytes(i);
+                int over_budget = cache_full(camera, estimate);
                 if (priority == 1 &&
-                    (current_stats.loads >= 2 || total_bytes + estimate_bytes(i) > CACHE_LIMIT))
+                    (current_stats.loads >= 2 || over_budget))
                     continue;
                 if (priority == 3 &&
                     (current_stats.loads >= 2 ||
-                     (total_bytes + estimate_bytes(i) > CACHE_LIMIT && oldest_unused(0) < 0)))
+                     (over_budget && oldest_unused(0, camera) < 0)))
                     continue;
-                unsigned estimate = estimate_bytes(i);
-                if (current_stats.upload_bytes &&
-                    current_stats.upload_bytes + estimate > 4 * 1024 * 1024)
-                    continue;
-                (void)upload_ready(i, priority);
+                if (!current_stats.upload_bytes ||
+                    current_stats.upload_bytes + estimate <= 4 * 1024 * 1024)
+                    (void)upload_ready(i, priority);
+                if (priority == 4 && !cache[i].texture && !asset_stream_failed(i))
+                    focus_pending = 1;
             }
     }
     current_stats.prepare_us = (unsigned)(sceKernelGetSystemTimeWide() - t);

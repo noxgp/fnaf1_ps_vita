@@ -55,10 +55,17 @@ void gpu_queue_focus(int handle) {
     if (handle >= 0 && handle < 8192)
         capture_demanded[handle] = 1;
 }
+void gpu_mark_camera_feed(int handle) {
+    (void)handle;
+}
 void gpu_queue_prepare(void) {
 }
 int gpu_texture_ready(int handle) {
     return handle != capture_missing_handle;
+}
+int gpu_texture_failed(int handle) {
+    (void)handle;
+    return 0;
 }
 int gpu_queue_draw_ready(void) {
     for (int i = 0; i < capture_count; ++i)

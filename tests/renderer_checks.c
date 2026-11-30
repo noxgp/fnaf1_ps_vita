@@ -24,6 +24,8 @@ static unsigned char atlas_pixels[1024 * 512 * 4], atlas_source[1024 * 512 * 4];
 static float part_draw[8];
 static unsigned requested[ASSET_SLOTS], taken[ASSET_SLOTS], ready[ASSET_SLOTS];
 static unsigned used, resets, waits, draws, arrays, bad, inflight, force_low;
+static SceKernelMemBlockType texture_memory;
+static int cdram_unavailable;
 static const unsigned char *protected_data;
 static unsigned protected_size, protected_hash;
 static unsigned checksum(const unsigned char *p, unsigned n) {
@@ -42,9 +44,11 @@ void vita2d_set_clear_color(unsigned c) {
     (void)c;
 }
 void vita2d_texture_set_alloc_memblock_type(SceKernelMemBlockType t) {
-    (void)t;
+    texture_memory = t;
 }
 vita2d_texture *vita2d_create_empty_texture(unsigned w, unsigned h) {
+    if (cdram_unavailable && texture_memory == SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW)
+        return NULL;
     if (inflight)
         ++bad;
     for (int i = 0; i < 300; ++i)
@@ -225,6 +229,10 @@ void asset_stream_release(AssetBuffer *b) {
 unsigned asset_stream_errors(void) {
     return 0;
 }
+int asset_stream_failed(int handle) {
+    (void)handle;
+    return 0;
+}
 unsigned asset_stream_pending(void) {
     return 0;
 }
@@ -317,6 +325,13 @@ int run_checks(void) {
     }
     gpu_queue_prepare();
     CHECK(gpu_texture_ready(4255) && !gpu_asset_errors(), 16);
+    gpu_mark_camera_feed(3502);
+    gpu_queue_resident(3502);
+    ready[3502] = 1;
+    cdram_unavailable = 1;
+    gpu_queue_prepare();
+    cdram_unavailable = 0;
+    CHECK(gpu_texture_ready(3502) && gpu_texture_ready(4255) && !gpu_texture_errors(), 34);
     gpu_queue_reset(0);
     for (int i = 4000; i <= 4255; ++i)
         gpu_queue_resident(i);
@@ -403,6 +418,21 @@ int run_checks(void) {
     CHECK(gpu_texture_dimensions(12, &dw, &dh) && dw == 4 && dh == 4 &&
               !gpu_texture_dimensions(3500, &dw, &dh),
           31);
+    gpu_queue_reset(0);
+    gpu_queue_focus(3500);
+    gpu_queue_warm(3501);
+    ready[3501] = 1;
+    gpu_queue_prepare();
+    CHECK(!taken[3501] && !gpu_texture_ready(3500), 32);
+    gpu_queue_reset(0);
+    gpu_queue_focus(3500);
+    gpu_queue_warm(3501);
+    ready[3500] = 1;
+    cdram_unavailable = 1;
+    gpu_queue_prepare();
+    CHECK(gpu_texture_ready(3500) && !gpu_texture_errors() &&
+              texture_memory == SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW, 33);
+    cdram_unavailable = 0;
     gpu_shutdown();
     CHECK(!bad && !gpu_asset_errors(), 11);
     return 0;

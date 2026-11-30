@@ -354,8 +354,8 @@ static void keep_night_cards(void) {
     gpu_queue_resident(FADE_TEXTURE);
 }
 void android_menu_loading_clock(void) {
-    /* Sprite and anchor of Active 173 in the Android 10-wait scene. */
-    object_at(LOADING_CLOCK_OBJECT, 0, 0, 1226, 675);
+    /* Shift the original loading-clock anchor six pixels left on the Vita. */
+    object_at(LOADING_CLOCK_OBJECT, 0, 0, 1218, 675);
 }
 /* While the warning draws, report whether the first complete menu frame is ready. */
 int android_menu_prepare(const Game *g, unsigned ms) {

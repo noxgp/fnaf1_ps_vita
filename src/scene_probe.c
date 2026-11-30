@@ -25,10 +25,14 @@ static int warning_waiting(void) {
     return game.phase == G_WARNING && game.startup_roll &&
            (!warning_title_ready || !game_audio_title_ready());
 }
+static int night_intro_clock(const Game *g) {
+    return g->phase == G_INTRO && g->phase_ms >= NIGHT_CARD_DURATION_MS;
+}
 static int runtime_loading(void) {
     return (game.phase == G_TITLE && !title_revealed) ||
            (warning_waiting() && game.phase_ms >= WARNING_FADE_OUT_START_MS) ||
-           (game.phase == G_PLAY && !game_audio_ready()) || game_view_loading(&game);
+           ((game.phase == G_PLAY || night_intro_clock(&game)) && !game_audio_ready()) ||
+           game_view_loading(&game);
 }
 static void draw_data_help(int status) {
     gpu_begin();
@@ -328,8 +332,9 @@ int main(void) {
         if (game_audio_errors())
             gpu_text(180, 52, "AUDIO FILE ERROR - CHECK GAME FILES V2", 0xff5555ffu);
         gpu_end();
-        if (title_revealed || night_loading)
-            game_audio_preload_gameplay(night_loading);
+        if (title_revealed || rendered.phase == G_NEWSPAPER || rendered.phase == G_INTRO ||
+            night_loading)
+            game_audio_preload_gameplay(night_loading || night_intro_clock(&rendered));
         ++frames;
         now = sceKernelGetSystemTimeWide();
         if (now - fps_time >= 1000000) {

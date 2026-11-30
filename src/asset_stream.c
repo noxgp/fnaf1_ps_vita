@@ -21,6 +21,7 @@ typedef struct {
 } Slot;
 static Slot slots[ASSET_SLOTS];
 static atomic_int running;
+static atomic_int failed_handle = -1;
 static atomic_uint serial, ram_bytes, errors, read_us, jobs;
 static SceUID thread = -1;
 enum { CAPTION_COUNT = sizeof(packed_subtitles) / sizeof(*packed_subtitles) };
@@ -242,6 +243,7 @@ static int process_one(void) {
         atomic_store_explicit(&slots[handle].state, expected, memory_order_release);
         sceKernelDelayThread(2000);
     } else if (result) {
+        atomic_store(&failed_handle, handle);
         atomic_fetch_add(&errors, 1);
         atomic_store_explicit(&slots[handle].state, FAILED, memory_order_release);
     } else {
@@ -298,6 +300,8 @@ void asset_stream_stop(void) {
     }
     atomic_store(&ram_bytes, 0);
     atomic_store(&jobs, 0);
+    atomic_store(&errors, 0);
+    atomic_store(&failed_handle, -1);
     caption_index_loaded = 0;
 }
 void asset_stream_request(int handle, int urgent) {
@@ -353,6 +357,12 @@ unsigned asset_stream_pending(void) {
 }
 unsigned asset_stream_errors(void) {
     return atomic_load(&errors);
+}
+int asset_stream_failed_handle(void) {
+    return atomic_load(&failed_handle);
+}
+int asset_stream_failed(int handle) {
+    return handle >= 0 && handle < ASSET_SLOTS && atomic_load(&slots[handle].state) == FAILED;
 }
 unsigned asset_stream_read_us(void) {
     return atomic_load(&read_us);

@@ -14,5 +14,7 @@ int asset_stream_take(int handle, AssetBuffer *buffer);
 void asset_stream_release(AssetBuffer *buffer);
 unsigned asset_stream_pending(void);
 unsigned asset_stream_errors(void);
+int asset_stream_failed_handle(void);
+int asset_stream_failed(int handle);
 unsigned asset_stream_read_us(void);
 #endif
