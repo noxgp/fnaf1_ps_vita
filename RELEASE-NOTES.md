@@ -15,7 +15,7 @@ Thanks to everyone who tested Update 7 and shared comparison clips and screensho
 - The last gameplay view fades behind the clock at the end of a night. The 5 rolls into 6 more slowly, with the cheer starting when the 6 settles.
 - The Game Over sequence opens with animated static and fades into the Game Over artwork. Extras displays availability checks inside the item cards, with active settings shown by their switches.
 
-Automated checks passed. Camera behavior during rapid switches and audio timing still need a physical Vita check. [Testing details](docs/TESTING.md)
+The maintainer tested the revised build `00.30` on a PS Vita. Automated regression checks passed. [Testing details](docs/TESTING.md#update-8-v108--app_ver-0030)
 
 ---
 
@@ -30,7 +30,7 @@ Vita app version `00.29` · Title ID `FNAFSCN01`
 - The camera map uses the Android Radar portraits and a slower blink for the YOU marker. The 5 AM to 6 AM roll and the ending fade have been adjusted.
 - The main menu shows `Update 7 (v1.0.7)` below `Ported by nox`.
 
-The build uses the existing game data and saves. Automated checks passed for build `00.29`. Camera performance on Nights 5 and 6, Custom Night after an idle menu, and the audio transition still need a physical Vita check. [Testing details](docs/TESTING.md)
+The build uses the existing game data and saves. Automated checks passed for build `00.29`. [Testing details](docs/TESTING.md#update-7-v107--app_ver-0029)
 
 ---
 
@@ -81,7 +81,7 @@ Thanks to the players who reported the door light delay, jumpscare stalls, and m
 
 If you already have a public release, install the new VPK over it in VitaShell and keep `ux0:data/fnaf1/` and your saves. Fresh installs require your own supported Android 2.0.7 copy. [Installation and upgrade guide](https://github.com/noxgp/fnaf1-ps-vita#installation)
 
-Automated checks passed for the lighting frames, jumpscare startup and frame fallback, Circle, and the older data layouts. Hardware timing for this build is pending. [Testing details](https://github.com/noxgp/fnaf1-ps-vita/blob/main/docs/TESTING.md)
+Automated checks passed for the lighting frames, jumpscare startup and frame fallback, Circle, and the older data layouts. [Testing details](https://github.com/noxgp/fnaf1-ps-vita/blob/main/docs/TESTING.md)
 
 ---
 

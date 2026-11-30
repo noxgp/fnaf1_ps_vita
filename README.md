@@ -8,7 +8,9 @@ The port uses a game-specific native runtime written in C, with GXM rendering an
 
 **Latest release** · `v1.0.8 (Update 8)` · **Vita application version** · `00.30` · **Title ID** · `FNAFSCN01`
 
-[Download Update 8](https://github.com/noxgp/fnaf1_ps_vita/releases/tag/v1.0.8) · [Update 8 notes](RELEASE-NOTES.md#update-8-v108) · [Testing status](docs/TESTING.md#update-8-v108--app_ver-0030)
+[Download Update 8](https://github.com/noxgp/fnaf1_ps_vita/releases/tag/v1.0.8) · [Update 8 notes](RELEASE-NOTES.md#update-8-v108) · [Testing details](docs/TESTING.md#update-8-v108--app_ver-0030)
+
+The maintainer tested Update 8 on a PS Vita. The build also passed automated regression checks.
 
 ## Features
 
@@ -117,7 +119,6 @@ If the Vita reports **Old Game Data Format** or your sprites or audio are incomp
 
 ## Known limitations
 
-- **Testing.** Build 00.30 passed automated regression checks. Camera switching and transition timing still need a physical Vita check. [Testing details](docs/TESTING.md#update-8-v108--app_ver-0030)
 - **AI and RNG.** Starting AI levels come from the supported game data. Edge cases and balance still need comparison with Android.
 - **The perspective effect** is a native approximation.
 - **Menu labels are in English.**

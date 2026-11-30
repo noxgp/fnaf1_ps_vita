@@ -28,6 +28,6 @@ Checklist:
 
 - Confirm release links are publicly accessible; draft assets are not public.
 - Supply real Vita screenshots of the title, office and camera view. Offline ARM previews are not device screenshots.
-- Include the hardware test result and current known limitations.
+- Use the documented [test results](TESTING.md) and [known limitations](../README.md#known-limitations).
 - If the existing listing is available, submit an edit with the new VPK link and version.
 - Do not attach private preparation output, the APK, playable game data or the local UI update ZIP.
