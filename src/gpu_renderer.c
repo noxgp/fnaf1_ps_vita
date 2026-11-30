@@ -260,14 +260,16 @@ void gpu_check_badge(int x, int y) {
                          0xff171717u);
     }
 }
-void gpu_text(int x, int y, const char *value, uint32_t color) {
-    int origin = x;
+void gpu_text_scaled(float x, float y, const char *value, uint32_t color, float scale) {
+    float origin = x;
+    float display_scale = display_mode == 2 ? .75625f : 1;
+    float display_offset = display_mode == 2 ? 117 : 0;
     while (*value) {
         unsigned char ch = (unsigned char)*value++;
         unsigned glyph;
         if (ch == '\n') {
             x = origin;
-            y += FONT_CELL_H;
+            y += FONT_CELL_H * scale;
             continue;
         }
         if (ch == 0xc2 && (unsigned char)*value == 0xa9) {
@@ -281,14 +283,17 @@ void gpu_text(int x, int y, const char *value, uint32_t color) {
             glyph = '?' - 32;
         }
         float left = (glyph % 32) * FONT_CELL_W, top = (glyph / 32) * FONT_CELL_H;
-        if (display_mode == 2)
-            vita2d_draw_texture_tint_part_scale(font, 117 + x * .75625f, (float)y, left, top,
-                                                FONT_CELL_W, FONT_CELL_H, .75625f, 1, color);
+        if (display_mode == 2 || scale != 1)
+            vita2d_draw_texture_tint_part_scale(font, display_offset + x * display_scale, y,
+                                                left, top, FONT_CELL_W, FONT_CELL_H,
+                                                display_scale * scale, scale, color);
         else
-            vita2d_draw_texture_tint_part(font, (float)x, (float)y, left, top, FONT_CELL_W,
-                                          FONT_CELL_H, color);
-        x += FONT_ADVANCE;
+            vita2d_draw_texture_tint_part(font, x, y, left, top, FONT_CELL_W, FONT_CELL_H, color);
+        x += FONT_ADVANCE * scale;
     }
+}
+void gpu_text(int x, int y, const char *value, uint32_t color) {
+    gpu_text_scaled((float)x, (float)y, value, color, 1);
 }
 static void draw_sprite(int handle, float x, float y, float w, float h, unsigned color,
                         int perspective) {
@@ -310,7 +315,7 @@ static void draw_sprite(int handle, float x, float y, float w, float h, unsigned
             ++errors;
             return;
         }
-        unsigned count = perspective_mesh(v, x, y, w, h, display_mode == 2 ? 363.0f : 480.0f);
+        unsigned count = perspective_mesh(v, x, y, w, h, display_mode == 2 ? 363.0f : 480.0f, perspective);
         if (!count)
             return;
         if (part)

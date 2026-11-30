@@ -398,7 +398,7 @@ int run_game_checks(void) {
     step(1000);
     CHECK(g.pan == 0, 99);
     PerspectiveVertex mesh[PERSPECTIVE_VERTICES];
-    unsigned vertices = perspective_mesh(mesh, -120, 2, 1200, 540, 480);
+    unsigned vertices = perspective_mesh(mesh, -120, 2, 1200, 540, 480, PANORAMA_STRONG);
     CHECK(vertices == PERSPECTIVE_VERTICES && mesh[0].x == 0 && mesh[vertices - 1].x == 960 &&
               mesh[0].u == .1f && mesh[vertices - 1].u == .9f,
           100);
@@ -410,12 +410,17 @@ int run_game_checks(void) {
         if (i)
             CHECK(mesh[i].x > mesh[i - 2].x, 103);
     }
-    CHECK(office_height_scale(0, 480) == office_height_scale(960, 480) &&
-              office_height_scale(1080, 480) == office_height_scale(960, 480) &&
-              office_height_scale(960, 480) > 1.71f && office_height_scale(960, 480) < 1.72f,
+    CHECK(office_height_scale(0, 480, PANORAMA_STRONG) ==
+              office_height_scale(960, 480, PANORAMA_STRONG) &&
+              office_height_scale(1080, 480, PANORAMA_STRONG) ==
+              office_height_scale(960, 480, PANORAMA_STRONG) &&
+              office_height_scale(960, 480, PANORAMA_STRONG) > 1.71f &&
+              office_height_scale(960, 480, PANORAMA_STRONG) < 1.72f &&
+              office_height_scale(960, 480, PANORAMA_SOFT) == 1.09f,
           246);
     PerspectiveVertex patch[PERSPECTIVE_VERTICES];
-    unsigned patch_vertices = perspective_mesh(patch, 72.75f, 2, 316.5f, 540, 480);
+    unsigned patch_vertices = perspective_mesh(patch, 72.75f, 2, 316.5f, 540, 480,
+                                               PANORAMA_STRONG);
     CHECK(patch_vertices < vertices && patch_vertices > 4 && patch[0].u == 0 &&
               patch[patch_vertices - 1].u == 1,
           254);
@@ -756,13 +761,19 @@ int run_game_checks(void) {
           215);
     start(1);
     g.phase = G_OPTIONS;
-    g.selection = OPTIONS_CONTROLS;
+    g.selection = OPTIONS_VITA;
+    game_input(&g, IN_OK, 0, 0);
+    CHECK(g.phase == G_VITA_OPTIONS && g.selection == VITA_PANORAMA, 275);
+    game_input(&g, IN_RIGHT, 0, 0);
+    game_encode_save(&g.save, bytes);
+    CHECK(!game_decode_save(&t, bytes) && game_panorama(&t.options) == PANORAMA_SOFT, 276);
+    game_input(&g, IN_DOWN, 0, 0);
     game_input(&g, IN_OK, 0, 0);
     CHECK(g.phase == G_CONTROL_OPTIONS && !g.selection, 216);
     game_input(&g, IN_RIGHT, 0, 0);
     CHECK(g.save.options.control_layout == CONTROL_CLASSIC, 217);
     game_input(&g, IN_BACK, 0, 0);
-    CHECK(g.phase == G_OPTIONS && g.selection == OPTIONS_CONTROLS, 218);
+    CHECK(g.phase == G_VITA_OPTIONS && g.selection == VITA_CONTROLS, 218);
     game_start(&g, 1);
     step(NIGHT_INTRO_DURATION_MS + 19);
     g.pan = 0;

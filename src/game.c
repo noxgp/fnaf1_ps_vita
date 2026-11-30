@@ -117,8 +117,8 @@ static void controls_input(Game *g, unsigned pressed) {
         return;
     }
     if ((pressed & IN_BACK) || (g->selection == CONTROLS_BACK && (pressed & IN_OK))) {
-        phase(g, G_OPTIONS);
-        g->selection = OPTIONS_CONTROLS;
+        phase(g, G_VITA_OPTIONS);
+        g->selection = VITA_CONTROLS;
         return;
     }
     if (pressed & (IN_UP | IN_DOWN)) {
@@ -339,6 +339,9 @@ static void win(Game *g) {
         g->dirty = 1;
     }
 }
+int game_options_phase(int p) {
+    return p == G_OPTIONS || p == G_AUDIO_OPTIONS || p == G_CONTROL_OPTIONS || p == G_VITA_OPTIONS;
+}
 static int menu_count(const Game *g) {
     if (g->phase == G_TITLE)
         return 4 + (g->save.unlocked >= 6) + (g->save.unlocked >= 7);
@@ -347,7 +350,7 @@ static int menu_count(const Game *g) {
     if (g->phase == G_EXTRAS)
         return 8;
     if (g->phase == G_AUDIO_OPTIONS)
-        return 4;
+        return 3;
     if (g->phase == G_CONFIRM_NEW)
         return 2;
     if (g->phase == G_CUSTOM)
@@ -360,8 +363,8 @@ static void change_option(Game *g, int direction) {
     GameOptions *o = &g->save.options;
     int i = g->selection;
     if (g->phase == G_OPTIONS) {
-        if (i == OPTIONS_CONTROLS) {
-            phase(g, G_CONTROL_OPTIONS);
+        if (i == OPTIONS_VITA) {
+            phase(g, G_VITA_OPTIONS);
             return;
         }
         int *fields[] = {&o->display, &o->perspective, &o->vibration, &o->subtitles,
@@ -399,9 +402,7 @@ static void change_option(Game *g, int direction) {
         } else if (i == 1) {
             o->volume = (o->volume + direction * 10 + 110) % 110;
             g->dirty = 1;
-        } else if (i == 2)
-            g->diagnostics = !g->diagnostics;
-        else
+        } else
             phase(g, G_OPTIONS);
     } else if (g->phase == G_CUSTOM && i < 4) {
         g->save.custom[i] = clamp(g->save.custom[i] + direction, 0, 20);
@@ -451,7 +452,31 @@ static void tick_office_pan(Game *g, unsigned ms) {
     g->pan = clamp(g->pan + g->pan_fraction / 1000, 0, OFFICE_PAN_MAX);
     g->pan_fraction %= 1000;
 }
+static void vita_options_input(Game *g, unsigned pressed) {
+    if ((pressed & IN_BACK) || (g->selection == VITA_BACK && (pressed & IN_OK))) {
+        phase(g, G_OPTIONS);
+        g->selection = OPTIONS_VITA;
+        return;
+    }
+    if (pressed & (IN_UP | IN_DOWN))
+        g->selection = (g->selection + (pressed & IN_UP ? VITA_OPTION_COUNT - 1 : 1)) %
+                       VITA_OPTION_COUNT;
+    if ((pressed & IN_OK) && g->selection == VITA_CONTROLS) {
+        phase(g, G_CONTROL_OPTIONS);
+    } else if (pressed & (IN_OK | IN_LEFT | IN_RIGHT)) {
+        if (g->selection == VITA_PANORAMA) {
+            g->save.options.panorama_soft ^= 1;
+            g->dirty = 1;
+        } else if (g->selection == VITA_DIAGNOSTICS) {
+            g->diagnostics ^= 1;
+        }
+    }
+}
 void game_input(Game *g, unsigned pressed, unsigned held, int analog) {
+    if (g->phase == G_VITA_OPTIONS) {
+        vita_options_input(g, pressed);
+        return;
+    }
     if (g->phase == G_CONTROL_OPTIONS) {
         controls_input(g, pressed);
         return;
@@ -598,7 +623,7 @@ void game_input(Game *g, unsigned pressed, unsigned held, int analog) {
         int count = menu_count(g);
         int dir = pressed & IN_UP ? count - 1 : 1;
         if (g->phase == G_OPTIONS) {
-            const int order[] = {0, 1, 2, 5, 3, 4, 6, OPTIONS_CONTROLS, 7};
+            const int order[] = {0, 1, 2, 5, 3, 4, 6, OPTIONS_VITA, 7};
             int position = 0;
             for (int i = 0; i < count; ++i)
                 if (order[i] == g->selection)
@@ -717,9 +742,8 @@ void game_tick(Game *g, unsigned ms) {
             warning_done(g);
         return;
     }
-    if (g->phase == G_OPTIONS || g->phase == G_EXTRAS || g->phase == G_CUSTOM ||
-        g->phase == G_TITLE || g->phase == G_CONFIRM_NEW || g->phase == G_AUDIO_OPTIONS ||
-        g->phase == G_CONTROL_OPTIONS) {
+    if (game_options_phase(g->phase) || g->phase == G_EXTRAS || g->phase == G_CUSTOM ||
+        g->phase == G_TITLE || g->phase == G_CONFIRM_NEW) {
         g->phase_ms += ms;
         return;
     }
@@ -1001,6 +1025,8 @@ void game_tick(Game *g, unsigned ms) {
         }
     }
 }
+/* Bytes 36–54 were used by the Vita Edition test builds. */
+enum { SAVE_PANORAMA_SOFT = 55 };
 static uint32_t crc(const unsigned char *p, int n) {
     uint32_t c = 0xffffffffu;
     while (n--) {
@@ -1031,6 +1057,7 @@ void game_encode_save(const GameSave *s, unsigned char out[128]) {
         out[27] = (unsigned char)o->control_layout;
         memcpy(out + 28, o->control_buttons, CONTROL_ACTION_COUNT);
     }
+    out[SAVE_PANORAMA_SOFT] = (unsigned char)o->panorama_soft;
     uint32_t c = crc(out, 124);
     for (int i = 0; i < 4; ++i)
         out[124 + i] = (unsigned char)(c >> (i * 8));
@@ -1062,6 +1089,7 @@ int game_decode_save(GameSave *s, const unsigned char in[128]) {
         *fields[i] = v[i];
     if (t.next_night > 5)
         t.next_night = 5;
+    o->panorama_soft = in[SAVE_PANORAMA_SOFT] == 1;
     if (in[26] == 1 && in[27] < CONTROL_LAYOUT_COUNT) {
         unsigned used = 0;
         int valid = 1;

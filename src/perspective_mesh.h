@@ -1,10 +1,13 @@
 #ifndef FNAF_PERSPECTIVE_MESH_H
 #define FNAF_PERSPECTIVE_MESH_H
 enum { PERSPECTIVE_SEGMENTS = 32, PERSPECTIVE_VERTICES = (PERSPECTIVE_SEGMENTS + 1) * 2 };
+enum { PANORAMA_OFF, PANORAMA_STRONG, PANORAMA_SOFT };
 typedef struct {
     float x, y, z, u, v;
 } PerspectiveVertex;
-static inline float office_height_scale(float x, float half_width) {
+static inline float office_height_scale(float x, float half_width, int perspective) {
+    if (perspective == PANORAMA_OFF)
+        return 1.0f;
     /* Samples of 1 / (1 - (300 / 720) * (1 - cos(angle))), from center to edge.
      * The APK's panorama zoom is 300 source pixels on the 720-pixel scene. */
     static const float scale[] = {
@@ -16,11 +19,19 @@ static inline float office_height_scale(float x, float half_width) {
     if (cell < 0)
         cell = -cell;
     const int edge = PERSPECTIVE_SEGMENTS / 2;
+    if (perspective == PANORAMA_SOFT) {
+        if (cell >= edge)
+            return 1.09f;
+        int column = (int)cell;
+        const float step = 1.0f / edge;
+        float a = column * step, b = a + step;
+        return 1.0f + .09f * (a * a + (b * b - a * a) * (cell - column));
+    }
     if (cell >= edge)
         return scale[edge];
     const int column = (int)cell;
     return scale[column] + (scale[column + 1] - scale[column]) * (cell - column);
 }
 unsigned perspective_mesh(PerspectiveVertex *vertices, float x, float y, float width, float height,
-                          float half_width);
+                          float half_width, int perspective);
 #endif

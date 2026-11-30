@@ -9,6 +9,7 @@ void gpu_warm_title(void);
 void gpu_begin(void);
 void gpu_draw_scene(void);
 void gpu_text(int x, int y, const char *value, uint32_t color);
+void gpu_text_scaled(float x, float y, const char *value, uint32_t color, float scale);
 void gpu_rectangle(int x, int y, int width, int height, uint32_t color);
 void gpu_check_badge(int x, int y);
 void gpu_end(void);

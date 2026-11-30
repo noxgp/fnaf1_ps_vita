@@ -101,6 +101,19 @@ int run_android_checks(void) {
     CHECK(!g.save.options.perspective, 10);
     prepare();
     CHECK(capture_count > 0 && !capture_commands[0][6], 196);
+    tap_menu(&g, 550, 486);
+    CHECK(g.phase == G_VITA_OPTIONS, 205);
+    tap_menu(&g, 220, 119);
+    CHECK(g.save.options.panorama_soft && !g.save.options.perspective, 206);
+    tap_menu(&g, 220, 219);
+    CHECK(g.phase == G_CONTROL_OPTIONS, 207);
+    tap_menu(&g, 833, 486);
+    CHECK(g.phase == G_VITA_OPTIONS && g.selection == VITA_CONTROLS, 208);
+    tap_menu(&g, 220, 319);
+    CHECK(g.diagnostics, 209);
+    tap_menu(&g, 220, 319);
+    tap_menu(&g, 833, 486);
+    CHECK(g.phase == G_OPTIONS && !g.diagnostics, 210);
     tap_menu(&g, 660, 125);
     CHECK(g.save.options.language == 1, 11);
     tap_menu(&g, 875, 487);
@@ -378,7 +391,8 @@ int run_presentation_checks(void) {
     CHECK(count(37) == 1 && !count(41), 69);
     capture_resident_count = 0;
     view();
-    CHECK(capture_resident_count == 16 + CONTROL_TEXTURE_COUNT, 70);
+    CHECK(capture_resident_count > 16 + CONTROL_TEXTURE_COUNT && capture_demanded[615] &&
+              capture_demanded[scene_art(50, 0, 1)], 70);
     capture_missing_handle = 41;
     view();
     int noise = scene_art(9, 0, 2000 / 22), opaque = 0;
@@ -393,7 +407,8 @@ int run_presentation_checks(void) {
     g.position[1] = 78;
     capture_resident_count = 0;
     view();
-    CHECK(capture_resident_count == 16 + CONTROL_TEXTURE_COUNT, 72);
+    CHECK(capture_resident_count > 16 + CONTROL_TEXTURE_COUNT &&
+              capture_demanded[scene_art(87, camera_map[4].label, 0)], 72);
     night();
     view();
     CHECK(!count(109) && !count(47), 73);
@@ -638,7 +653,7 @@ int run_presentation_checks(void) {
     view();
     Game probe = g;
     probe.camera = 10;
-    CHECK(capture_prefetched[scene_art(51, game_camera_animation(&probe), 0)] &&
+    CHECK(capture_demanded[scene_art(51, game_camera_animation(&probe), 0)] &&
               capture_demanded[344] && capture_demanded[345],
           121);
     night();
@@ -769,7 +784,7 @@ int run_presentation_checks(void) {
     CHECK(count(running) == 1 && capture_demanded[scene_art(51, 51, 10)] &&
               capture_warmed[scene_art(51, 51, 27)],
           141);
-    CHECK(count(120) == 4 && count(607) == 1 && capture_prefetched[615], 142);
+    CHECK(count(120) == 4 && count(607) == 1 && capture_demanded[615], 142);
     g.camera_cut_ms = CAMERA_CUT_MS - 25;
     view();
     CHECK(placed(608, 0, 117) && !count(607), 143);

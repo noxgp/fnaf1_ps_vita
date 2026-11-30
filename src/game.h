@@ -1,6 +1,7 @@
 #ifndef FNAF_GAME_H
 #define FNAF_GAME_H
 #include <stdint.h>
+#include "perspective_mesh.h"
 enum {
     G_TITLE,
     G_NEWSPAPER,
@@ -21,7 +22,8 @@ enum {
     G_AUDIO_OPTIONS,
     G_CREEPY_START,
     G_CREEPY_END,
-    G_CONTROL_OPTIONS
+    G_CONTROL_OPTIONS,
+    G_VITA_OPTIONS
 };
 enum { TITLE_NEW, TITLE_CONTINUE, TITLE_NIGHT6, TITLE_CUSTOM, TITLE_OPTIONS, TITLE_UNLOCKS };
 enum {
@@ -72,7 +74,8 @@ enum { CONTROL_MONITOR, CONTROL_DOOR, CONTROL_LIGHT, CONTROL_LEFT_DOOR,
        CONTROL_RIGHT_DOOR, CONTROL_LEFT_LIGHT, CONTROL_RIGHT_LIGHT, CONTROL_MUTE,
        CONTROL_ACTION_COUNT };
 enum { CONTROLS_FIRST_ACTION = 1, CONTROLS_BACK = CONTROLS_FIRST_ACTION + CONTROL_ACTION_COUNT };
-enum { OPTIONS_CONTROLS = 8 };
+enum { OPTIONS_VITA = 8 };
+enum { VITA_PANORAMA, VITA_CONTROLS, VITA_DIAGNOSTICS, VITA_BACK, VITA_OPTION_COUNT };
 enum { OFFICE_PAN_MAX = 320, DOOR_FPS = 30, DOOR_DURATION_MS = 540 };
 enum {
     CAMERA_CUT_FPS = 42,
@@ -84,9 +87,14 @@ enum { PAUSE_RESUME, PAUSE_OPTIONS, PAUSE_TITLE, PAUSE_EXIT, PAUSE_COUNT };
 typedef struct {
     int display, perspective, vibration, subtitles, forced, language, music, volume;
     int unlimited, fast, radar, plush[4];
-    int control_layout;
+    int control_layout, panorama_soft;
     unsigned char control_buttons[CONTROL_ACTION_COUNT];
 } GameOptions;
+static inline int game_panorama(const GameOptions *o) {
+    if (!o->perspective)
+        return PANORAMA_OFF;
+    return o->panorama_soft ? PANORAMA_SOFT : PANORAMA_STRONG;
+}
 typedef struct {
     GameOptions options;
     int next_night, unlocked, stars, custom[4];
@@ -119,6 +127,7 @@ void game_init(Game *g, const GameSave *s, uint32_t seed);
 void game_start(Game *g, int night);
 void game_input(Game *g, unsigned pressed, unsigned held, int analog);
 void game_tick(Game *g, unsigned ms);
+int game_options_phase(int phase);
 int game_office_side(const Game *g);
 const char *game_control_action_name(int action);
 int game_control_binding(const GameOptions *options, int action);

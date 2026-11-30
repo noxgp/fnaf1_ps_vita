@@ -243,8 +243,7 @@ int main(void) {
                               (game.phase == G_TITLE && title_audio_enabled);
         int pause = (loading && !keep_menu_audio) ||
                     game.phase == G_PAUSE || game.phase == G_HELP ||
-                    ((game.phase == G_OPTIONS || game.phase == G_AUDIO_OPTIONS ||
-                      game.phase == G_CONTROL_OPTIONS) && game.options_parent == G_PAUSE);
+                    (game_options_phase(game.phase) && game.options_parent == G_PAUSE);
         game_audio_settings(game.save.options.volume, pause, game.save.options.music);
         int audio_ready = game_audio_ready() ||
             (game_audio_title_ready() && (android_menu_phase(game.phase) ||

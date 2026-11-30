@@ -156,58 +156,97 @@ static void options(const Game *g) {
         cursor(xs[g->selection], ys[g->selection]);
     else if (g->selection == 6)
         cursor(176, 646);
-    else if (g->selection == OPTIONS_CONTROLS)
+    else if (g->selection == OPTIONS_VITA)
         cursor(688, 646);
     else
         select_original(19, 202);
 }
 enum {
     CONTROLS_LAYOUT_Y = 108, CONTROLS_ACTION_Y = 150, CONTROLS_ACTION_STEP = 35,
-    CONTROLS_BACK_Y = 453, CONTROLS_VALUE_X = 610
+    OPTIONS_LEFT = 132, OPTIONS_RIGHT = 516, OPTIONS_BACK_X = 805, OPTIONS_BACK_Y = 473,
+    CONTROLS_VALUE_X = 610, VITA_ROW_Y = 119, VITA_ROW_STEP = 100
 };
+static void option_cursor(int x, int y) {
+    cursor(x * 4 / 3, (y + 11) * 4 / 3);
+}
+static void option_art(int object, int frame, int x, int y, float scale, uint32_t color) {
+    int handle = scene_art(object, 0, frame);
+    const ImageDef *im = scene_image(handle);
+    if (im)
+        gpu_queue_image(handle, (float)x, y + 13 - im->height * scale * .5f,
+                        im->width * scale, im->height * scale, color, 0);
+}
+static void option_heading(const char *label) {
+    gpu_text_scaled(OPTIONS_LEFT, 37, label, 0xffffffffu, 1.55f);
+}
+static void prepare_controls(const Game *g) {
+    int row = g->selection;
+    int y = row == 0 ? CONTROLS_LAYOUT_Y
+            : CONTROLS_ACTION_Y + (row - CONTROLS_FIRST_ACTION) * CONTROLS_ACTION_STEP;
+    option_art(202, 0, OPTIONS_BACK_X, OPTIONS_BACK_Y, .65f, 0xffffffffu);
+    if (row == CONTROLS_BACK)
+        option_cursor(OPTIONS_BACK_X, OPTIONS_BACK_Y);
+    else
+        option_cursor(OPTIONS_LEFT, y);
+}
+static void prepare_vita_options(const Game *g) {
+    option_art(221, g->diagnostics, CONTROLS_VALUE_X, VITA_ROW_Y + VITA_DIAGNOSTICS * VITA_ROW_STEP,
+               .65f, 0xffffffffu);
+    option_art(202, 0, OPTIONS_BACK_X, OPTIONS_BACK_Y, .65f, 0xffffffffu);
+    if (g->selection == VITA_BACK)
+        option_cursor(OPTIONS_BACK_X, OPTIONS_BACK_Y);
+    else
+        option_cursor(OPTIONS_LEFT, VITA_ROW_Y + VITA_ROW_STEP * g->selection);
+}
 void android_menu_draw_controls(const Game *g) {
     if (g->phase == G_OPTIONS) {
-        gpu_text(516, 478, "Controls", 0xffffffffu);
+        gpu_text_scaled(OPTIONS_RIGHT, 473, "Vita Options", 0xffffffffu, 1.2f);
         return;
     }
     const GameOptions *o = &g->save.options;
+    if (g->phase == G_VITA_OPTIONS) {
+        option_heading("Vita Options");
+        const char *labels[] = {"Panorama strength", "Controls", "Diagnostics"};
+        for (int i = 0; i < VITA_BACK; ++i)
+            gpu_text_scaled(OPTIONS_LEFT, VITA_ROW_Y + VITA_ROW_STEP * i, labels[i],
+                            0xffffffffu, 1.25f);
+        gpu_text_scaled(CONTROLS_VALUE_X, VITA_ROW_Y,
+                        o->panorama_soft ? "Soft" : "Strong", 0xffffffffu, 1.25f);
+        if (!o->perspective)
+            gpu_text(OPTIONS_LEFT, VITA_ROW_Y + 28, "Perspective is off in Options.",
+                     0xffdddddd);
+        return;
+    }
     static const char *layouts[] = {"Contextual", "Classic", "Custom"};
-    int y = g->selection == 0 ? CONTROLS_LAYOUT_Y
-            : g->selection == CONTROLS_BACK ? CONTROLS_BACK_Y
-            : CONTROLS_ACTION_Y + (g->selection - CONTROLS_FIRST_ACTION) * CONTROLS_ACTION_STEP;
-    gpu_rectangle(69, y - 5, 796, 28, 0x70494949u);
-    gpu_text(84, 58, "Controls", 0xffffffffu);
-    gpu_text(84, CONTROLS_LAYOUT_Y, "Layout", 0xffffffffu);
-    gpu_text(CONTROLS_VALUE_X, CONTROLS_LAYOUT_Y, layouts[o->control_layout], 0xffffffffu);
+    option_heading("Controls");
+    gpu_text(OPTIONS_LEFT, CONTROLS_LAYOUT_Y, "Layout", 0xffffffffu);
+    gpu_text_scaled(CONTROLS_VALUE_X, CONTROLS_LAYOUT_Y, layouts[o->control_layout],
+                    0xffffffffu, 1.2f);
     for (int i = 0; i < CONTROL_ACTION_COUNT; ++i) {
         int row = CONTROLS_ACTION_Y + i * CONTROLS_ACTION_STEP;
         uint32_t color = o->control_layout == CONTROL_CUSTOM ||
                          game_control_binding(o, i) != BUTTON_NONE ? 0xffffffffu : 0xff888888u;
-        gpu_text(84, row, game_control_action_name(i), color);
+        gpu_text(OPTIONS_LEFT, row, game_control_action_name(i), color);
         gpu_text(CONTROLS_VALUE_X, row,
                  g->binding_capture && g->selection == CONTROLS_FIRST_ACTION + i
                      ? "Press a button"
                      : game_control_button_name(o, i),
                  color);
     }
-    gpu_text(84, CONTROLS_BACK_Y, "Back", 0xffffffffu);
     const char *hint = g->binding_capture ? "Press L, R, or a face button. Select cancels."
                        : o->control_layout == CONTROL_CUSTOM
                            ? "Cross to bind. Left / Right to cycle or unassign."
                            : "Left / Right to change layout. Select Custom to edit.";
-    gpu_text(84, 503, hint, 0xffdddddd);
+    gpu_text(OPTIONS_LEFT, 509, hint, 0xffdddddd);
 }
 static void audio_options(const Game *g) {
     native_caption(UI_MUSIC, 176, 80);
     native_caption(UI_VOLUME, 688, 80);
-    native_caption(UI_DIAGNOSTICS, 176, 240);
     object_at(221, 0, g->save.options.music, 384, 166);
     native_caption(UI_VOLUME_0 + g->save.options.volume / 10, 800, 136);
-    object_at(221, 0, g->diagnostics, 384, 326);
     original(19, 202, 0, 0);
-    const int xs[] = {176, 688, 176}, ys[] = {166, 166, 326};
-    if (g->selection < 3)
-        cursor(xs[g->selection], ys[g->selection]);
+    if (g->selection < 2)
+        cursor(g->selection ? 688 : 176, 166);
     else
         select_original(19, 202);
 }
@@ -290,9 +329,8 @@ static void custom(const Game *g) {
         select_original(14, g->selection == 4 ? 181 : 202);
 }
 int android_menu_phase(int p) {
-    return p == G_WARNING || p == G_TITLE || p == G_CONFIRM_NEW || p == G_OPTIONS ||
-           p == G_AUDIO_OPTIONS || p == G_EXTRAS || p == G_CUSTOM || p == G_INTRO ||
-           p == G_CONTROL_OPTIONS;
+    return p == G_WARNING || p == G_TITLE || p == G_CONFIRM_NEW || p == G_EXTRAS ||
+           p == G_CUSTOM || p == G_INTRO || game_options_phase(p);
 }
 int android_menu_warning_ready(void) {
     return gpu_texture_ready(scene_art(0, 0, 0)) && gpu_texture_ready(FADE_TEXTURE);
@@ -374,14 +412,18 @@ int android_menu_prepare(const Game *g, unsigned ms) {
         return 0;
     }
     if (p != G_CUSTOM)
-        background(ms, p == G_OPTIONS && g->save.options.perspective);
+        background(ms, game_options_phase(p) ? game_panorama(&g->save.options) : PANORAMA_OFF);
     if (p == G_OPTIONS)
         options(g);
     else if (p == G_AUDIO_OPTIONS)
         audio_options(g);
-    else if (p == G_CONTROL_OPTIONS)
-        fade(180);
-    else if (p == G_EXTRAS)
+    else if (p == G_CONTROL_OPTIONS) {
+        fade(55);
+        prepare_controls(g);
+    } else if (p == G_VITA_OPTIONS) {
+        fade(55);
+        prepare_vita_options(g);
+    } else if (p == G_EXTRAS)
         extras(g);
     else if (p == G_CUSTOM)
         custom(g);
@@ -405,8 +447,16 @@ static int menu_target(const Game *g, int x, int y, unsigned *action) {
     *action = IN_OK;
     if (x < 0 || y < 0)
         return -1;
+    if (g->phase == G_VITA_OPTIONS) {
+        if (hit(x, y, OPTIONS_BACK_X - 34, OPTIONS_BACK_Y - 5, 116, 36))
+            return VITA_BACK;
+        for (int i = 0; i < VITA_BACK; ++i)
+            if (hit(x, y, OPTIONS_LEFT - 34, VITA_ROW_Y + i * VITA_ROW_STEP - 7, 680, 38))
+                return i;
+        return -1;
+    }
     if (g->phase == G_CONTROL_OPTIONS) {
-        if (hit(x, y, 69, CONTROLS_BACK_Y - 5, 796, 28))
+        if (hit(x, y, OPTIONS_BACK_X - 34, OPTIONS_BACK_Y - 5, 116, 36))
             return CONTROLS_BACK;
         if (g->binding_capture)
             return -1;
@@ -440,7 +490,7 @@ static int menu_target(const Game *g, int x, int y, unsigned *action) {
         if (hit(x, y, 150, 610, 230, 80))
             return 6;
         if (hit(x, y, 650, 610, 260, 80))
-            return OPTIONS_CONTROLS;
+            return OPTIONS_VITA;
         if (hit_original(19, 202, x, y))
             return 7;
     } else if (g->phase == G_AUDIO_OPTIONS) {
@@ -448,10 +498,8 @@ static int menu_target(const Game *g, int x, int y, unsigned *action) {
             return 0;
         if (hit(x, y, 688, 80, 416, 144))
             return 1;
-        if (hit(x, y, 176, 240, 416, 144))
-            return 2;
         if (hit_original(19, 202, x, y))
-            return 3;
+            return 2;
     } else if (g->phase == G_EXTRAS) {
         for (int i = 0; i < 5; ++i)
             if (hit(x, y, 64 + i * 240, 64, 192, 80)) {
