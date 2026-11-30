@@ -215,12 +215,16 @@ static void extras(const Game *g) {
     const GameOptions *o = &g->save.options;
     int tab = g->selection < 3 ? 0 : g->selection < 7 ? g->selection - 2 : 0;
     const int icons[] = {232, 233, 234, 235, 247};
+    gpu_queue_image(194, 24, 105, 912, 168, 0x99000000u, 0);
+    gpu_queue_image(120, 24, 273, 912, 2, 0x55ffffffu, 0);
     for (int i = 0; i < 5; ++i)
         original(20, icons[i], 0, 0);
     object_at(236, 0, 0, 160 + tab * 240, 104);
+    for (int i = 0; i < 5; ++i)
+        object_at(237, 0, 0, 248 + i * 240, 136);
     string_original(20, 238, tab);
     string_original(20, 239, tab);
-    native_caption(UI_LOCAL, 64, 360);
+    native_caption(UI_LOCAL, 64, 215);
     if (!tab) {
         const int values[] = {o->unlimited, o->fast, o->radar};
         for (int i = 0; i < 3; ++i) {
@@ -240,9 +244,8 @@ static void extras(const Game *g) {
 }
 void android_menu_draw_extras_status(const Game *g) {
     const GameOptions *o = &g->save.options;
-    for (int i = 0; i < 4; ++i)
-        if (o->plush[i])
-            gpu_check_badge(379 + i * 180, 57);
+    if (g->selection >= 3 && g->selection < 7 && o->plush[g->selection - 3])
+        gpu_check_badge(162, 486);
     if (g->selection < 3 || g->selection == 7) {
         const int enabled[] = {o->unlimited, o->fast, o->radar};
         for (int i = 0; i < 3; ++i)
@@ -394,115 +397,142 @@ static int hit_original(int scene, int obj, int x, int y) {
            hit(x, y, w->x - im->hotspot_x - 18, w->y - im->hotspot_y - 8, im->width + 36,
                im->height + 16);
 }
-void android_menu_touch(Game *g, int x, int y) {
+int android_menu_touchable(int phase) {
+    return android_menu_phase(phase) && phase != G_WARNING && phase != G_INTRO;
+}
+
+static int menu_target(const Game *g, int x, int y, unsigned *action) {
+    *action = IN_OK;
+    if (x < 0 || y < 0)
+        return -1;
     if (g->phase == G_CONTROL_OPTIONS) {
-        if (hit(x, y, 69, CONTROLS_BACK_Y - 5, 796, 28)) {
-            if (g->binding_capture)
-                game_input(g, IN_HELP, 0, 0);
-            g->selection = CONTROLS_BACK;
-            game_input(g, IN_OK, 0, 0);
-        } else if (!g->binding_capture && hit(x, y, 69, CONTROLS_LAYOUT_Y - 5, 796, 28)) {
-            g->selection = 0;
-            game_input(g, IN_OK, 0, 0);
-        } else if (!g->binding_capture && x >= 69 && x < 865 &&
-                   y >= CONTROLS_ACTION_Y - 5 &&
-                   y < CONTROLS_ACTION_Y - 5 + CONTROL_ACTION_COUNT * CONTROLS_ACTION_STEP) {
-            g->selection = CONTROLS_FIRST_ACTION + (y - CONTROLS_ACTION_Y + 5) / CONTROLS_ACTION_STEP;
-            game_input(g, x >= CONTROLS_VALUE_X ? IN_RIGHT : IN_OK, 0, 0);
+        if (hit(x, y, 69, CONTROLS_BACK_Y - 5, 796, 28))
+            return CONTROLS_BACK;
+        if (g->binding_capture)
+            return -1;
+        if (hit(x, y, 69, CONTROLS_LAYOUT_Y - 5, 796, 28))
+            return 0;
+        if (hit(x, y, 69, CONTROLS_ACTION_Y - 5, 796, CONTROL_ACTION_COUNT * CONTROLS_ACTION_STEP)) {
+            *action = x >= CONTROLS_VALUE_X ? IN_RIGHT : IN_OK;
+            return CONTROLS_FIRST_ACTION + (y - CONTROLS_ACTION_Y + 5) / CONTROLS_ACTION_STEP;
         }
-        return;
+        return -1;
     }
+
     /* Coordinates enter in the 960x540 game viewport, matching display transforms. */
     x = x * 4 / 3;
     y = (y - 2) * 4 / 3;
-    if (g->phase == G_WARNING || g->phase == G_INTRO)
-        return;
     if (g->phase == G_TITLE) {
         int n = 4 + (g->save.unlocked >= 6) + (g->save.unlocked >= 7);
         for (int i = 0; i < n; ++i)
-            if (hit_original(3, title_object(game_title_action(g, i)), x, y)) {
-                g->selection = i;
-                game_input(g, IN_OK, 0, 0);
-                return;
-            }
+            if (hit_original(3, title_object(game_title_action(g, i)), x, y))
+                return i;
     } else if (g->phase == G_CONFIRM_NEW) {
         for (int i = 0; i < 2; ++i)
-            if (hit_original(3, i ? 37 : 36, x, y)) {
-                g->selection = i;
-                game_input(g, IN_OK, 0, 0);
-                return;
-            }
+            if (hit_original(3, i ? 37 : 36, x, y))
+                return i;
     } else if (g->phase == G_OPTIONS) {
         const int indices[2][3] = {{0, 1, 2}, {5, 3, 4}};
         for (int col = 0; col < 2; ++col)
             for (int row = 0; row < 3; ++row)
-                if (hit(x, y, 176 + col * 512, 80 + row * 160, 416, 144)) {
-                    g->selection = indices[col][row];
-                    game_input(g, IN_OK, 0, 0);
-                    return;
-                }
-        if (hit(x, y, 150, 610, 230, 80)) {
-            g->selection = 6;
-            game_input(g, IN_OK, 0, 0);
-        } else if (hit(x, y, 650, 610, 260, 80)) {
-            g->selection = OPTIONS_CONTROLS;
-            game_input(g, IN_OK, 0, 0);
-        } else if (hit_original(19, 202, x, y)) {
-            g->selection = 7;
-            game_input(g, IN_OK, 0, 0);
-        }
+                if (hit(x, y, 176 + col * 512, 80 + row * 160, 416, 144))
+                    return indices[col][row];
+        if (hit(x, y, 150, 610, 230, 80))
+            return 6;
+        if (hit(x, y, 650, 610, 260, 80))
+            return OPTIONS_CONTROLS;
+        if (hit_original(19, 202, x, y))
+            return 7;
     } else if (g->phase == G_AUDIO_OPTIONS) {
         if (hit(x, y, 176, 80, 416, 144))
-            g->selection = 0;
-        else if (hit(x, y, 688, 80, 416, 144))
-            g->selection = 1;
-        else if (hit(x, y, 176, 240, 416, 144))
-            g->selection = 2;
-        else if (hit_original(19, 202, x, y))
-            g->selection = 3;
-        else
-            return;
-        game_input(g, IN_OK, 0, 0);
+            return 0;
+        if (hit(x, y, 688, 80, 416, 144))
+            return 1;
+        if (hit(x, y, 176, 240, 416, 144))
+            return 2;
+        if (hit_original(19, 202, x, y))
+            return 3;
     } else if (g->phase == G_EXTRAS) {
         for (int i = 0; i < 5; ++i)
             if (hit(x, y, 64 + i * 240, 64, 192, 80)) {
-                g->selection = i ? i + 2 : 0;
-                return;
+                *action = 0;
+                return i ? i + 2 : 0;
             }
         int tab = g->selection < 3 ? 0 : g->selection < 7 ? g->selection - 2 : 0;
-        if (hit_original(20, 202, x, y)) {
-            g->selection = 7;
-            game_input(g, IN_OK, 0, 0);
-            return;
-        }
+        if (hit_original(20, 202, x, y))
+            return 7;
         if (!tab) {
             for (int i = 0; i < 3; ++i)
-                if (hit(x, y, 64 + i * 240, 600, 192, 95)) {
-                    g->selection = i;
-                    game_input(g, IN_OK, 0, 0);
-                    return;
-                }
+                if (hit(x, y, 64 + i * 240, 600, 192, 95))
+                    return i;
         } else if (hit(x, y, 64, 600, 192, 95))
-            game_input(g, IN_OK, 0, 0);
+            return g->selection;
     } else if (g->phase == G_CUSTOM) {
         for (int i = 0; i < 4; ++i) {
             if (hit_original(14, 191 + i, x, y)) {
-                g->selection = i;
-                game_input(g, IN_LEFT, 0, 0);
-                return;
+                *action = IN_LEFT;
+                return i;
             }
             if (hit_original(14, 187 + i, x, y)) {
-                g->selection = i;
-                game_input(g, IN_RIGHT, 0, 0);
-                return;
+                *action = IN_RIGHT;
+                return i;
             }
         }
-        if (hit_original(14, 181, x, y)) {
-            g->selection = 4;
-            game_input(g, IN_OK, 0, 0);
-        } else if (hit_original(14, 202, x, y)) {
-            g->selection = 5;
-            game_input(g, IN_OK, 0, 0);
+        if (hit_original(14, 181, x, y))
+            return 4;
+        if (hit_original(14, 202, x, y))
+            return 5;
+    }
+    return -1;
+}
+void android_menu_touch_update(Game *g, MenuTouch *touch, int id, int x, int y, unsigned now) {
+    enum { TOUCH_SLOP = 14 };
+    if (!android_menu_touchable(g->phase) || touch->phase != g->phase) {
+        *touch = (MenuTouch){.contact = -1, .phase = g->phase};
+        if (!android_menu_touchable(g->phase))
+            return;
+    }
+    if (touch->pending) {
+        if (now - touch->queued_at >= MENU_CONFIRM_MS) {
+            touch->pending = 0;
+            g->selection = touch->target;
+            if (g->phase == G_CONTROL_OPTIONS && g->binding_capture &&
+                g->selection == CONTROLS_BACK)
+                game_input(g, IN_HELP, 0, 0);
+            game_input(g, touch->action, 0, 0);
+        }
+        return;
+    }
+    if (id >= 0) {
+        unsigned action;
+        int target = menu_target(g, x, y, &action);
+        if (touch->contact < 0) {
+            touch->contact = id;
+            touch->x = x;
+            touch->y = y;
+            touch->target = target;
+            touch->action = action;
+            touch->cancelled = target < 0;
+        } else {
+            int dx = x - touch->x, dy = y - touch->y;
+            if (target != touch->target || action != touch->action ||
+                dx * dx + dy * dy > TOUCH_SLOP * TOUCH_SLOP)
+                touch->cancelled = 1;
+        }
+        if (target >= 0)
+            g->selection = target;
+    } else if (touch->contact >= 0) {
+        touch->contact = -1;
+        if (!touch->cancelled && touch->action) {
+            touch->pending = 1;
+            touch->queued_at = now;
         }
     }
+}
+
+void android_menu_queue_confirm(const Game *g, MenuTouch *touch, unsigned now) {
+    if (touch->pending)
+        return;
+    *touch = (MenuTouch){.contact = -1, .phase = g->phase, .target = g->selection,
+                          .action = IN_OK, .pending = 1, .queued_at = now};
 }

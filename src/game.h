@@ -52,7 +52,15 @@ enum {
     NIGHT_CARD_DURATION_MS = (130 * 1000 + 59) / 60,
     NIGHT_INTRO_DURATION_MS = NIGHT_CARD_DURATION_MS + 300,
     NIGHT_CARD_FADE_OUT_MS = 300,
-    WIN_ROLL_MS = 750,
+    CINEMATIC_NUDGE_MS = 500,
+    WIN_ROLL_START_MS = 700,
+    WIN_ROLL_MS = 4900,
+    WIN_CHEER_MS = WIN_ROLL_START_MS + WIN_ROLL_MS,
+    DEAD_STATIC_MS = 10000,
+    DEAD_REVEAL_MS = 1000,
+    DEAD_HOLD_MS = 9000,
+    DEAD_FADE_MS = 1000,
+    DEAD_DURATION_MS = DEAD_STATIC_MS + DEAD_REVEAL_MS + DEAD_HOLD_MS + DEAD_FADE_MS,
     WIN_DURATION_MS = 9000,
     ENDING_HOLD_MS = 15000,
     ENDING_FADE_MS = 1417
@@ -94,7 +102,7 @@ typedef struct {
     int phone_muted, phone_finished, pause_action, killer, golden, picture, outage_stage, cheated, dirty, quit, diagnostics,
         extras_tab, pan_speed, pan_fraction, camera_flicker, camera_twitch;
     int halloween, hallucination_roll, startup_roll, dead_roll, last_freddy_position, murmur_volume,
-        event_volumes[24], side_attack_armed, binding_capture, door_seen[2], light_flicker, monitor_touch_held;
+        event_volumes[24], side_attack_armed, binding_capture, door_seen[2], light_flicker, monitor_button_held, cinematic_tapped;
     uint32_t rng, elapsed, phase_ms, hour_ms, drain_ms, passive_ms, move_ms[4], freddy_wait, fox_ms,
         inside_ms[2], side_visited[2], golden_ms, outage_roll, static_ms, camera_cut_ms,
         door_ms[2], monitor_ms, monitor_opened_ms,

@@ -1,3 +1,21 @@
+# Update 8 (v1.0.8)
+
+Vita app version `00.30` · Title ID `FNAFSCN01`
+
+Thanks to everyone who tested Update 7 and shared comparison clips and screenshots.
+
+- The office pans faster with the analog stick, D-pad and touchscreen. The office, camera feeds and Options background use a stronger panorama curve based on the Android effect.
+- Camera changes keep the last available feed and its room name visible while the selected feed loads. The first feed preloads as the night starts.
+- The on-screen monitor bar hides while you hold the Vita button assigned to the monitor, as well as during touch holds and monitor animation.
+- In menus, dragging highlights items. Releasing a tap confirms the item after a short delay so the selection arrows are visible. Button confirmations use the same delay.
+- The startup warning can be skipped with touch or buttons. Night cards play through, and input during the newspaper or an ending can bring the fade forward slightly. The menu music plays through the newspaper and stops at the night card.
+- The last gameplay view fades behind the clock at the end of a night. The 5 rolls into 6 more slowly, with the cheer starting when the 6 settles.
+- The Game Over sequence opens with animated static and fades into the Game Over artwork. Extras displays availability checks inside the item cards, with active settings shown by their switches.
+
+Automated checks passed. Camera behavior during rapid switches and audio timing still need a physical Vita check. [Testing details](docs/TESTING.md)
+
+---
+
 # Update 7 (v1.0.7)
 
 Vita app version `00.29` · Title ID `FNAFSCN01`

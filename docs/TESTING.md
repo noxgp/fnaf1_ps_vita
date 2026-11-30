@@ -1,5 +1,11 @@
 # Release validation
 
+## Update 8 (v1.0.8 / APP_VER 00.30)
+
+- Python format tests and ARM core, renderer, asset reader, audio and UI regressions passed. The release VPK passed its archive and metadata checks.
+- Regression checks cover retained camera feeds when a newly selected image is cold, touch drag cancellation and confirmation delay, panorama geometry, matched pan speeds, cinematic input, monitor button holds, the 6 AM cheer, and the Game Over static and reveal.
+- Physical Vita verification is pending. Check fast camera changes from a full night, menu gestures, and the timing of the 6 AM and Game Over transitions.
+
 ## Update 7 (v1.0.7 / APP_VER 00.29)
 
 - Python format tests and ARM core, renderer, asset reader, audio and UI regressions passed. The VPK passed its archive and metadata checks.

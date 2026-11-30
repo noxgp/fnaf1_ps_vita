@@ -15,9 +15,10 @@
 static unsigned clock_time;
 static int last_camera_feed[11];
 static unsigned known_camera_feeds;
+static int visible_camera = -1;
 enum { PAUSE_X = 105, PAUSE_Y = 200, PAUSE_ROW = 48, PAUSE_HIT_WIDTH = 230 };
 enum { FOX_RUN_ANIMATION = 51, FOX_RUN_FPS = 39, FOX_LOOKAHEAD = 8 };
-enum { CAMERA_CUT_OBJECT = 53, CAMERA_CUT_NOISE_MS = 100, CAMERA_COLD_GRACE_MS = 200 };
+enum { CAMERA_CUT_OBJECT = 53, CAMERA_CUT_NOISE_MS = 100 };
 enum { NORMAL_SCARE_COUNT = 4, SCARE_LOOKAHEAD = 4 };
 static void image(int handle, float x, float y, float w, float h, unsigned color, int perspective) {
     gpu_queue_image(handle, x, y, w, h, color, perspective);
@@ -115,11 +116,11 @@ static void hud(const Game *g) {
                            : g->usage > 5 ? 4
                                           : g->usage - 1],
               90, 494.75f, usage->width * .75f, usage->height * .75f, 0xffffffffu, 0);
-    number_at(g->hour ? g->hour : 12, clock_digits, 1185, 59);
+    number_at(g->phase == G_WIN ? 5 : g->hour ? g->hour : 12, clock_digits, 1185, 59);
     art(106, 0, 0, 1198, 31, 0, 1, 0);
     art(115, 0, 0, 754, 74, 0, 1, 0);
     number_at(g->night, night_digits, 1237, 89);
-    if (!g->monitor_ms && !g->monitor_touch_held)
+    if (!g->monitor_ms && !g->monitor_button_held)
         art(113, 0, 0, 554, 668, 0, 1, 0);
     if (game_phone_can_mute(g))
         art(119, 0, 0, 87, 37, 0, 1, 0);
@@ -141,7 +142,9 @@ int game_view_loading(const Game *g) {
     if (g->phase == G_CREEPY_END)
         return !gpu_texture_ready(548);
     if (g->phase == G_PLAY && !g->elapsed) {
-        if (!gpu_texture_ready(591))
+        if (!gpu_texture_ready(591) ||
+            (!g->monitor && game_camera_view(g) != 6 &&
+             !gpu_texture_ready(scene_art(51, game_camera_animation(g), 0))))
             return 1;
         for (int i = 0; i < CONTROL_TEXTURE_COUNT; ++i)
             if (!gpu_texture_ready(control_textures[i]))
@@ -432,9 +435,12 @@ int game_view_prepare(const Game *g, unsigned ms, unsigned phone_ms, int prepari
     night_loading = preparing_night;
     gpu_queue_reset(g->save.options.display);
     int phase = g->phase;
+    int fading_win = phase == G_WIN && g->phase_ms < WIN_ROLL_START_MS;
     int title_ready = 0;
-    if (phase == G_NEWSPAPER || phase == G_INTRO)
+    if (phase == G_NEWSPAPER || phase == G_INTRO) {
         known_camera_feeds = 0;
+        visible_camera = -1;
+    }
     if (phase == G_TITLE || phase == G_CONFIRM_NEW) {
         gpu_queue_warm(574);
         gpu_queue_warm(194);
@@ -473,11 +479,13 @@ int game_view_prepare(const Game *g, unsigned ms, unsigned phone_ms, int prepari
     if (g->save.options.radar && (phase == G_INTRO || (phase == G_PLAY && !g->monitor)))
         for (int i = 0; i < 4; ++i)
             gpu_queue_prefetch(scene_art(RADAR_PORTRAIT_OBJECT, RADAR_FIRST_PORTRAIT + i, 0));
+    if (phase == G_PLAY && visible_camera >= 0)
+        gpu_queue_resident(last_camera_feed[visible_camera]);
     if (phase == G_PLAY && g->fox >= 1 && g->fox < 4)
         warm_fox_run(0, g->fox >= 2 ? 3 : 0, 0);
     if (phase == G_PLAY && (!g->monitor || g->monitor_ms) && game_camera_view(g) != 6) {
         int next_feed = scene_art(51, game_camera_animation(g), 0);
-        if (g->monitor)
+        if (g->monitor || !g->elapsed)
             gpu_queue_focus(next_feed);
         else if (gpu_texture_ready(next_feed))
             gpu_queue_resident(next_feed);
@@ -496,7 +504,8 @@ int game_view_prepare(const Game *g, unsigned ms, unsigned phone_ms, int prepari
         if (!game_view_loading(g)) {
             screen(574, 0xffffffffu);
             forced(g, "/13-ad", (g->phase_ms / 1000) % 8);
-            const unsigned fade_out = NEWSPAPER_DURATION_MS - NEWSPAPER_FADE_MS;
+            const unsigned fade_out = NEWSPAPER_DURATION_MS - NEWSPAPER_FADE_MS -
+                                      CINEMATIC_NUDGE_MS * (unsigned)g->cinematic_tapped;
             unsigned alpha = g->phase_ms < NEWSPAPER_FADE_MS
                                  ? 255 - g->phase_ms * 255 / NEWSPAPER_FADE_MS
                              : g->phase_ms > fade_out
@@ -505,9 +514,10 @@ int game_view_prepare(const Game *g, unsigned ms, unsigned phone_ms, int prepari
             if (alpha)
                 screen(194, (alpha << 24) | 0xffffffu);
         }
-    } else if (phase == G_PLAY || phase == G_PAUSE ||
+    } else if (phase == G_PLAY || phase == G_PAUSE || fading_win ||
                (phase == G_OPTIONS && g->options_parent == G_PAUSE) || phase == G_HELP) {
-        if ((phase == G_PAUSE || phase == G_HELP) && g->return_phase == G_OUTAGE)
+        if (((phase == G_PAUSE || phase == G_HELP) && g->return_phase == G_OUTAGE) ||
+            (fading_win && g->power <= 0))
             outage_room(g, ms);
         else {
             if (g->monitor && !g->monitor_ms) {
@@ -520,14 +530,12 @@ int game_view_prepare(const Game *g, unsigned ms, unsigned phone_ms, int prepari
                         int handle = scene_art(51, variants[v], 0);
                         gpu_queue_prefetch(handle);
                     }
-                int background = -1, displayed = -1;
+                int displayed = -1, shown_camera = g->camera;
                 unsigned screen_age = g->elapsed - g->monitor_opened_ms;
-                unsigned selection_age = g->elapsed - g->camera_selected_ms;
-                unsigned feed_age = screen_age < selection_age ? screen_age : selection_age;
                 if (game_camera_view(g) != 6) {
                     int running = g->fox == 4 && game_camera_view(g) == 3;
                     int f = running ? fox_run_frame(g->fox_ms) : 0;
-                    background = scene_art(51, a, f);
+                    int background = scene_art(51, a, f);
                     if (running) {
                         warm_fox_run(f + 1, FOX_LOOKAHEAD, 1);
                         displayed = fox_run_image(f);
@@ -556,16 +564,22 @@ int game_view_prepare(const Game *g, unsigned ms, unsigned phone_ms, int prepari
                     if (displayed >= 0) {
                         last_camera_feed[g->camera] = displayed;
                         known_camera_feeds |= camera_bit;
-                    } else if (feed_age >= CAMERA_COLD_GRACE_MS &&
-                               (known_camera_feeds & camera_bit) && game_camera_view(g) != 42 &&
+                    } else if ((known_camera_feeds & camera_bit) &&
                                gpu_texture_ready(last_camera_feed[g->camera])) {
-                        /* An old image of 4B could show Freddy in place of Chica. */
                         displayed = last_camera_feed[g->camera];
+                    } else if (visible_camera >= 0 &&
+                               gpu_texture_ready(last_camera_feed[visible_camera])) {
+                        /* Keep the last usable feed and its room label until the switch commits. */
+                        shown_camera = visible_camera;
+                        displayed = last_camera_feed[visible_camera];
                     }
                     if (displayed >= 0) {
+                        visible_camera = shown_camera;
                         const ImageDef *im = scene_image(displayed);
+                        Game angle = *g;
+                        angle.camera = shown_camera;
                         if (im)
-                            image(displayed, (-game_camera_pan(g) - im->hotspot_x) * .75f,
+                            image(displayed, (-game_camera_pan(&angle) - im->hotspot_x) * .75f,
                                   2 - im->hotspot_y * .75f, im->width * .75f, im->height * .75f,
                                   0xffffffffu, g->save.options.perspective);
                     }
@@ -578,8 +592,8 @@ int game_view_prepare(const Game *g, unsigned ms, unsigned phone_ms, int prepari
                     if (cut_noise > noise)
                         noise = cut_noise;
                 }
-                if (game_camera_view(g) != 6 && displayed < 0 && feed_age < CAMERA_COLD_GRACE_MS)
-                    noise = 255;
+                if (game_camera_view(g) != 6 && displayed < 0)
+                    noise = 164;
                 camera_noise(ms, (noise << 24) | 0xffffffu);
                 /* Keep the office and camera-static animation warm while watching. */
                 gpu_queue_prefetch(591);
@@ -601,12 +615,14 @@ int game_view_prepare(const Game *g, unsigned ms, unsigned phone_ms, int prepari
                     art(camera_map[i].object, g->camera == i ? 12 : 0,
                         (int)((g->elapsed - g->camera_selected_ms) * 3u * 60 / 100000),
                         camera_map[i].x, camera_map[i].y, 0, 1, 0);
-                art(87, camera_map[g->camera].label, 0, 832, 292, 0, 1, 0);
+                art(87, camera_map[shown_camera].label, 0, 832, 292, 0, 1, 0);
                 if (g->camera == 9)
                     art(86, 0, 0, 384, 69, 0, 1, 0);
                 /* Fusion speed 2 at 60 Hz advances one frame every 50 ticks. */
                 art(MAP_DOT_OBJECT, 0, (int)((screen_age * 3 / 2500) % 2), 1028, 657, 0, 1, 0);
-                if (g->fox == 0 && g->camera == 2)
+                if (shown_camera != g->camera)
+                    a = -1;
+                if (g->fox == 0 && shown_camera == g->camera && g->camera == 2)
                     forced(g, "/piratecove", 0);
                 if (a == 23)
                     forced(g, "23", (clock_time / 3000) % 5);
@@ -666,34 +682,59 @@ int game_view_prepare(const Game *g, unsigned ms, unsigned phone_ms, int prepari
     else if (phase == G_SCARE)
         draw_scare(g);
     else if (phase == G_DEAD) {
-        screen(358, 0xffffffffu);
-        image(471, 784.5f, 497, 154.5f, 20.25f, 0xffffffffu, 0);
+        if (g->phase_ms < DEAD_STATIC_MS + DEAD_REVEAL_MS) {
+            for (unsigned i = 0; i < sizeof(camera_noise_images) / sizeof(*camera_noise_images); ++i)
+                gpu_queue_resident(camera_noise_images[i]);
+            gpu_queue_warm(358);
+            gpu_queue_warm(471);
+        }
+        if (g->phase_ms >= DEAD_STATIC_MS) {
+            screen(358, 0xffffffffu);
+            image(471, 784.5f, 497, 154.5f, 20.25f, 0xffffffffu, 0);
+        }
+        if (g->phase_ms < DEAD_STATIC_MS + DEAD_REVEAL_MS) {
+            unsigned opacity = g->phase_ms <= DEAD_STATIC_MS ? 255 :
+                (DEAD_STATIC_MS + DEAD_REVEAL_MS - g->phase_ms) * 255 / DEAD_REVEAL_MS;
+            camera_noise(ms, (opacity << 24) | 0xffffffu);
+        } else if (g->phase_ms > DEAD_DURATION_MS - DEAD_FADE_MS) {
+            unsigned alpha = (g->phase_ms - (DEAD_DURATION_MS - DEAD_FADE_MS)) * 255 / DEAD_FADE_MS;
+            screen(194, ((alpha < 255 ? alpha : 255) << 24) | 0xffffffu);
+        }
     } else if (phase == G_ENDING) {
+        unsigned fade_start = ENDING_HOLD_MS - CINEMATIC_NUDGE_MS * (unsigned)g->cinematic_tapped;
         screen(g->night == 5 ? 58 : g->night == 6 ? 39 : 126, 0xffffffffu);
         forced(g,
                g->night == 5   ? "/12-the end"
                : g->night == 6 ? "/14-the end 2"
                                : "/16-the end 3",
                (g->phase_ms / 3000) % (g->night == 7 ? 4 : 3));
-        if (g->phase_ms > ENDING_HOLD_MS) {
-            unsigned alpha = (g->phase_ms - ENDING_HOLD_MS) * 255 / ENDING_FADE_MS;
+        if (g->phase_ms > fade_start) {
+            unsigned alpha = (g->phase_ms - fade_start) * 255 / ENDING_FADE_MS;
             screen(194, ((alpha < 255 ? alpha : 255) << 24) | 0xffffffu);
         }
-    } else if (phase == G_WIN) {
+    } else if (phase != G_WIN) {
+        screen(scene_art(9, 0, ms / 100), 0x65ffffffu);
+    }
+    if (phase == G_WIN) {
         /* Scene 08 moves the 5 by (+8, -112) and sets the 6 relative to it. */
-        float roll = g->phase_ms < WIN_ROLL_MS ? g->phase_ms / (float)WIN_ROLL_MS : 1.0f;
+        float roll = g->phase_ms <= WIN_ROLL_START_MS ? 0.0f
+                     : g->phase_ms >= WIN_CHEER_MS    ? 1.0f
+                     : (g->phase_ms - WIN_ROLL_START_MS) / (float)WIN_ROLL_MS;
+        if (fading_win)
+            screen(194, ((g->phase_ms * 255 / WIN_ROLL_START_MS) << 24) | 0xffffffu);
         sprite_at(350, 544 + 8 * roll, 298 - 112 * roll);
-        sprite_at(351, 548 + 8 * roll, 408 - 112 * roll);
-        image(194, 0, 2, 960, 223.5f, 0xffffffffu, 0);
-        image(194, 0, 279.5f, 960, 262.5f, 0xffffffffu, 0);
+        if (!fading_win) {
+            sprite_at(351, 548 + 8 * roll, 408 - 112 * roll);
+            image(194, 0, 2, 960, 223.5f, 0xffffffffu, 0);
+            image(194, 0, 279.5f, 960, 262.5f, 0xffffffffu, 0);
+        }
         sprite_at(352, 640, 296);
         if (g->phase_ms > WIN_DURATION_MS - ENDING_FADE_MS) {
             unsigned alpha = (g->phase_ms - (WIN_DURATION_MS - ENDING_FADE_MS)) *
                              255 / ENDING_FADE_MS;
             screen(194, ((alpha < 255 ? alpha : 255) << 24) | 0xffffffu);
         }
-    } else
-        screen(scene_art(9, 0, ms / 100), 0x65ffffffu);
+    }
     gpu_queue_prepare();
     return title_ready;
 }
@@ -712,7 +753,7 @@ void game_view_draw(const Game *g, unsigned fps, int save_error) {
     if (android_menu_phase(p)) {
         if (p == G_TITLE || p == G_CONFIRM_NEW) {
             text(704, 26, "Ported by nox");
-            text(704, 50, "Update 7 (v1.0.7)");
+            text(704, 50, "Update 8 (v1.0.8)");
         }
         if (p == G_EXTRAS)
             android_menu_draw_extras_status(g);
@@ -781,8 +822,8 @@ void game_view_draw(const Game *g, unsigned fps, int save_error) {
 }
 int game_touch(Game *g, int x, int y, int initial) {
     if (android_menu_phase(g->phase)) {
-        if (initial)
-            android_menu_touch(g, x, y);
+        if (initial && g->phase == G_WARNING)
+            game_input(g, IN_OK, 0, 0);
         return 0;
     }
     if (g->phase == G_OUTAGE && g->outage_stage < 2)
@@ -846,7 +887,7 @@ int game_touch(Game *g, int x, int y, int initial) {
                 break;
             }
         }
-    } else if (g->phase == G_DEAD || g->phase == G_HELP)
+    } else if (g->phase == G_NEWSPAPER || g->phase == G_ENDING || g->phase == G_HELP)
         game_input(g, IN_OK, 0, 0);
     return 0;
 }

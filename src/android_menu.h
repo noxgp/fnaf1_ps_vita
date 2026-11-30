@@ -9,5 +9,12 @@ void android_menu_loading_clock(void);
 void android_menu_draw_controls(const Game *g);
 void android_menu_draw_extras_status(const Game *g);
 int android_menu_prepare(const Game *game, unsigned clock_ms);
-void android_menu_touch(Game *game, int x, int y);
+enum { MENU_CONFIRM_MS = 100 };
+typedef struct {
+    int contact, phase, target, x, y, cancelled, pending;
+    unsigned action, queued_at;
+} MenuTouch;
+int android_menu_touchable(int phase);
+void android_menu_touch_update(Game *g, MenuTouch *touch, int id, int x, int y, unsigned now);
+void android_menu_queue_confirm(const Game *g, MenuTouch *touch, unsigned now);
 #endif

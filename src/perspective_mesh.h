@@ -5,14 +5,21 @@ typedef struct {
     float x, y, z, u, v;
 } PerspectiveVertex;
 static inline float office_height_scale(float x, float half_width) {
-    const float edge_strength = .09f;
-    float cell = (x - (480.0f - half_width)) * PERSPECTIVE_SEGMENTS / (2 * half_width);
-    if (cell <= 0 || cell >= PERSPECTIVE_SEGMENTS)
-        return 1.0f + edge_strength;
-    int whole = (int)cell;
-    const float step = 2.0f / PERSPECTIVE_SEGMENTS;
-    float a = whole * step - 1.0f, b = a + step;
-    return 1.0f + edge_strength * (a * a + (b * b - a * a) * (cell - whole));
+    /* Samples of 1 / (1 - (300 / 720) * (1 - cos(angle))), from center to edge.
+     * The APK's panorama zoom is 300 source pixels on the 720-pixel scene. */
+    static const float scale[] = {
+        1.0000000f, 1.0020104f, 1.0080707f, 1.0182693f, 1.0327558f, 1.0517453f,
+        1.0755244f, 1.1044586f, 1.1390026f, 1.1797129f, 1.2272635f, 1.2824646f,
+        1.3462850f, 1.4198792f, 1.5046170f, 1.6021178f, 1.7142857f
+    };
+    float cell = (x - 480.0f) * (PERSPECTIVE_SEGMENTS / 2) / half_width;
+    if (cell < 0)
+        cell = -cell;
+    const int edge = PERSPECTIVE_SEGMENTS / 2;
+    if (cell >= edge)
+        return scale[edge];
+    const int column = (int)cell;
+    return scale[column] + (scale[column + 1] - scale[column]) * (cell - column);
 }
 unsigned perspective_mesh(PerspectiveVertex *vertices, float x, float y, float width, float height,
                           float half_width);

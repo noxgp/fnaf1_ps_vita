@@ -19,7 +19,7 @@ static void start(int n) {
     game_defaults(&s);
     game_init(&g, &s, 12345);
     game_start(&g, n);
-    game_input(&g, IN_OK, 0, 0);
+    step(NIGHT_INTRO_DURATION_MS + 19);
     g.sound_count = 0;
 }
 static int sound(int id, int channel, int volume) {
@@ -245,7 +245,7 @@ int run_game_checks(void) {
     g.save.options.fast = 1;
     g.save.options.unlimited = 1;
     game_start(&g, 1);
-    game_input(&g, IN_OK, 0, 0);
+    step(NIGHT_INTRO_DURATION_MS + 19);
     for (unsigned i = 0; i < 13375; ++i) {
         for (int a = 0; a < 4; ++a)
             g.ai[a] = 0;
@@ -380,18 +380,18 @@ int run_game_checks(void) {
     CHECK(g.phase == G_CONFIRM_NEW && !g.quit, 96);
     start(1);
     game_input(&g, 0, IN_RIGHT, 0);
-    step(200);
+    step(100);
     int pan = g.pan;
-    CHECK(pan == 312, 97);
+    CHECK(pan == 287, 97);
     start(1);
-    for (int i = 0; i < 10; ++i) {
+    for (int i = 0; i < 5; ++i) {
         game_input(&g, 0, IN_RIGHT, 0);
         step(20);
     }
     CHECK(g.pan == pan, 98);
     start(1);
     game_input(&g, 0, 0, 127);
-    step(200);
+    step(100);
     CHECK(g.pan == pan, 253);
     start(1);
     game_input(&g, 0, IN_LEFT, 0);
@@ -412,7 +412,7 @@ int run_game_checks(void) {
     }
     CHECK(office_height_scale(0, 480) == office_height_scale(960, 480) &&
               office_height_scale(1080, 480) == office_height_scale(960, 480) &&
-              office_height_scale(960, 480) < 1.2f,
+              office_height_scale(960, 480) > 1.71f && office_height_scale(960, 480) < 1.72f,
           246);
     PerspectiveVertex patch[PERSPECTIVE_VERTICES];
     unsigned patch_vertices = perspective_mesh(patch, 72.75f, 2, 316.5f, 540, 480);
@@ -688,7 +688,7 @@ int run_game_checks(void) {
     CHECK(!g.monitor && !g.monitor_ms && !g.door_ms[0] && !g.door_ms[1] && !g.outage_stage, 179);
     game_input(&g, 0, IN_LEFT, 0);
     step(100);
-    CHECK(g.pan == 244, 247);
+    CHECK(g.pan == 193, 247);
     start(1);
     game_select_camera(&g, 10);
     CHECK(g.camera_cut_ms == CAMERA_CUT_MS && !g.static_ms, 180);
@@ -740,7 +740,11 @@ int run_game_checks(void) {
     CHECK(g.phase == G_WIN && g.save.next_night == 5 && g.save.unlocked == 6 &&
               (g.save.stars & 1),
           251);
-    step(8980);
+    step(WIN_CHEER_MS - 20);
+    CHECK(!sound(33, 3, 80), 259);
+    game_tick(&g, 20);
+    CHECK(sound(33, 3, 80), 260);
+    step(WIN_DURATION_MS - WIN_CHEER_MS - 20);
     game_tick(&g, 20);
     CHECK(g.phase == G_ENDING && sound(30, 3, 100) && g.sounds[g.sound_count - 1].loop, 252);
 
@@ -760,7 +764,7 @@ int run_game_checks(void) {
     game_input(&g, IN_BACK, 0, 0);
     CHECK(g.phase == G_OPTIONS && g.selection == OPTIONS_CONTROLS, 218);
     game_start(&g, 1);
-    game_input(&g, IN_OK, 0, 0);
+    step(NIGHT_INTRO_DURATION_MS + 19);
     g.pan = 0;
     game_input(&g, IN_R, IN_BACK, 0);
     CHECK(!g.monitor && !g.door[0] && !g.door[1] && !g.light[0] && !g.light[1], 219);
@@ -795,7 +799,7 @@ int run_game_checks(void) {
               game_control_binding(&t.options, CONTROL_DOOR) == BUTTON_CROSS,
           226);
     game_start(&g, 4);
-    game_input(&g, IN_OK, 0, 0);
+    step(NIGHT_INTRO_DURATION_MS + 19);
     g.pan = 0;
     game_input(&g, IN_OK, 0, 0);
     CHECK(g.door[0] && !g.monitor, 227);

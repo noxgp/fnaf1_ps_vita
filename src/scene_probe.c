@@ -128,6 +128,7 @@ int main(void) {
     SceTouchPanelInfo panel = {0};
     TouchArea area = {0, 0, 1919, 1087};
     TouchContacts contacts = {0};
+    MenuTouch menu_touch = {.contact = -1, .phase = -1};
     if (sceTouchGetPanelInfo(SCE_TOUCH_PORT_FRONT, &panel) >= 0) {
         if (panel.maxDispX > panel.minDispX && panel.maxDispY > panel.minDispY)
             area = (TouchArea){panel.minDispX, panel.minDispY, panel.maxDispX, panel.maxDispY};
@@ -173,21 +174,49 @@ int main(void) {
         SceTouchData touch = {0};
         sceTouchPeek(SCE_TOUCH_PORT_FRONT, &touch, 1);
         unsigned touch_held = 0;
+        int menu = android_menu_touchable(game.phase);
+        int touch_enabled = !warning_waiting() && !runtime_loading();
+        int menu_id = -1, menu_x = -1, menu_y = -1;
         touch_begin(&contacts);
         for (unsigned t = 0; t < touch.reportNum && t < SCE_TOUCH_MAX_REPORT; ++t) {
-            int tx, ty, initial = touch_contact(&contacts, touch.report[t].id);
-            if (!warning_waiting() && !runtime_loading() &&
-                touch_to_game(area, touch.report[t].x, touch.report[t].y,
-                                                    game.save.options.display, &tx, &ty))
+            int id = touch.report[t].id;
+            int initial = touch_contact(&contacts, id);
+            int tx, ty;
+            if (!touch_enabled)
+                continue;
+            int inside = touch_to_game(area, touch.report[t].x, touch.report[t].y,
+                                       game.save.options.display, &tx, &ty);
+            if (menu) {
+                if (menu_touch.contact == id ||
+                    (menu_touch.contact < 0 && menu_id < 0 && initial)) {
+                    menu_id = id;
+                    menu_x = inside ? tx : -1;
+                    menu_y = inside ? ty : -1;
+                }
+            } else if (inside) {
                 touch_held |= game_touch(&game, tx, ty, initial);
+            }
         }
+        if (touch_enabled)
+            android_menu_touch_update(&game, &menu_touch, menu_id, menu_x, menu_y, clock_ms);
+        else
+            menu_touch = (MenuTouch){.contact = -1, .phase = -1};
         int analog = (int)pad.lx - 128;
         if (analog > -24 && analog < 24)
             analog = 0;
         int loading = runtime_loading();
-        if (!warning_waiting() && !(loading && (game.phase == G_TITLE || game.phase == G_PLAY)))
-            game_input(&game, loading ? translate(pressed) & (IN_PAUSE | IN_HELP) : translate(pressed),
-                       loading ? 0 : translate(pad.buttons) | touch_held, loading ? 0 : analog);
+        unsigned input = loading ? translate(pressed) & (IN_PAUSE | IN_HELP) : translate(pressed);
+        unsigned confirm = IN_OK;
+        if (game.phase == G_TITLE || game.phase == G_CONFIRM_NEW)
+            confirm |= IN_PAUSE;
+        if (!warning_waiting() && !(loading && (game.phase == G_TITLE || game.phase == G_PLAY))) {
+            if ((input & confirm) && android_menu_touchable(game.phase) && !game.binding_capture) {
+                android_menu_queue_confirm(&game, &menu_touch, clock_ms);
+                input &= ~confirm;
+            }
+            game_input(&game, input, loading ? 0 : translate(pad.buttons) | touch_held,
+                       loading ? 0 : analog);
+        }
         now = sceKernelGetSystemTimeWide();
         uint64_t elapsed = now - last + microseconds;
         unsigned dt = (unsigned)(elapsed / 1000);
@@ -210,8 +239,8 @@ int main(void) {
                 accum -= SIMULATION_STEP_MS;
             }
         loading = runtime_loading();
-        int keep_menu_audio = title_audio_enabled &&
-                              (game.phase == G_TITLE || game.phase == G_NEWSPAPER);
+        int keep_menu_audio = game.phase == G_NEWSPAPER ||
+                              (game.phase == G_TITLE && title_audio_enabled);
         int pause = (loading && !keep_menu_audio) ||
                     game.phase == G_PAUSE || game.phase == G_HELP ||
                     ((game.phase == G_OPTIONS || game.phase == G_AUDIO_OPTIONS ||

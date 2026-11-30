@@ -18,6 +18,12 @@ static void fresh(void) {
     game_input(&g, IN_OK, 0, 0);
     g.sound_count = 0;
 }
+static void tap_menu(Game *g, int x, int y) {
+    MenuTouch touch = {.contact = -1, .phase = -1};
+    android_menu_touch_update(g, &touch, 0, x, y, 0);
+    android_menu_touch_update(g, &touch, -1, 0, 0, 20);
+    android_menu_touch_update(g, &touch, -1, 0, 0, 20 + MENU_CONFIRM_MS);
+}
 static void prepare(void) {
     g.phase_ms = 1200;
     gpu_queue_reset(0);
@@ -48,15 +54,25 @@ int run_android_checks(void) {
     CHECK(placed(341, 132, 284) && placed(444, 132, 344), 1);
     CHECK(count(172) == 1 && count(385) == 1 && count(401) == 1, 2);
     CHECK(!count(446) && !count(445) && !count(432), 3);
-    android_menu_touch(&g, 160, 306);
+    MenuTouch touch = {.contact = -1, .phase = -1};
+    android_menu_touch_update(&g, &touch, 3, 160, 306, 100);
+    android_menu_touch_update(&g, &touch, 3, 840, 425, 120);
+    android_menu_touch_update(&g, &touch, -1, 0, 0, 140);
+    android_menu_touch_update(&g, &touch, -1, 0, 0, 400);
+    CHECK(g.phase == G_TITLE && !touch.pending, 197);
+    android_menu_touch_update(&g, &touch, 3, 160, 306, 420);
+    android_menu_touch_update(&g, &touch, -1, 0, 0, 440);
+    CHECK(g.phase == G_TITLE && touch.pending, 198);
+    android_menu_touch_update(&g, &touch, -1, 0, 0, 440 + MENU_CONFIRM_MS);
     prepare();
     CHECK(g.phase == G_CONFIRM_NEW && count(7006) == 1, 4);
     g.sound_count = 0;
-    android_menu_touch(&g, 147, 426);
+    tap_menu(&g, 147, 426);
     CHECK(g.phase == G_NEWSPAPER && !g.sound_count, 131);
     game_touch(&g, 480, 270, 1);
-    CHECK(g.phase == G_NEWSPAPER, 184);
-    for (unsigned ms = 20; ms < NEWSPAPER_DURATION_MS; ms += 20)
+    game_input(&g, IN_OK, 0, 0);
+    CHECK(g.phase == G_NEWSPAPER && g.cinematic_tapped && g.phase_ms == 0, 184);
+    for (unsigned ms = 20; ms < NEWSPAPER_DURATION_MS - CINEMATIC_NUDGE_MS; ms += 20)
         game_tick(&g, 20);
     CHECK(g.phase == G_NEWSPAPER && !g.sound_count, 172);
     game_tick(&g, 20);
@@ -66,8 +82,10 @@ int run_android_checks(void) {
           5);
     prepare();
     CHECK(placed(306, 409, 204) && placed(302, 399, 254), 6);
-    android_menu_touch(&g, 480, 270);
-    CHECK(g.phase == G_INTRO, 7);
+    unsigned intro_time = g.phase_ms;
+    game_touch(&g, 480, 270, 1);
+    game_input(&g, IN_OK, 0, 0);
+    CHECK(g.phase == G_INTRO && g.phase_ms == intro_time, 7);
     while (g.phase == G_INTRO)
         game_tick(&g, 20);
     CHECK(g.phase == G_PLAY, 185);
@@ -75,62 +93,64 @@ int run_android_checks(void) {
         game_tick(&g, 20);
     CHECK(g.power == 998, 8);
     fresh();
-    android_menu_touch(&g, 840, 425);
+    tap_menu(&g, 840, 425);
     CHECK(g.phase == G_OPTIONS, 9);
     prepare();
     CHECK(capture_count > 0 && capture_commands[0][6], 195);
-    android_menu_touch(&g, 280, 245);
+    tap_menu(&g, 280, 245);
     CHECK(!g.save.options.perspective, 10);
     prepare();
     CHECK(capture_count > 0 && !capture_commands[0][6], 196);
-    android_menu_touch(&g, 660, 125);
+    tap_menu(&g, 660, 125);
     CHECK(g.save.options.language == 1, 11);
-    android_menu_touch(&g, 875, 487);
+    tap_menu(&g, 875, 487);
     CHECK(g.phase == G_TITLE, 12);
-    android_menu_touch(&g, 840, 425);
-    android_menu_touch(&g, 180, 487);
+    tap_menu(&g, 840, 425);
+    tap_menu(&g, 180, 487);
     CHECK(g.phase == G_AUDIO_OPTIONS, 13);
-    android_menu_touch(&g, 280, 125);
+    tap_menu(&g, 280, 125);
     CHECK(!g.save.options.music, 14);
-    android_menu_touch(&g, 660, 125);
+    tap_menu(&g, 660, 125);
     CHECK(g.save.options.volume == 90, 15);
-    android_menu_touch(&g, 875, 487);
+    tap_menu(&g, 875, 487);
     CHECK(g.phase == G_OPTIONS, 16);
     game_input(&g, IN_BACK, 0, 0);
-    android_menu_touch(&g, 840, 485);
+    tap_menu(&g, 840, 485);
     CHECK(g.phase == G_EXTRAS, 17);
-    android_menu_touch(&g, 480, 80);
+    prepare();
+    CHECK(count(408) == 5, 204);
+    tap_menu(&g, 480, 80);
     CHECK(g.selection == 4 && !g.save.options.plush[1], 18);
-    android_menu_touch(&g, 120, 486);
+    tap_menu(&g, 120, 486);
     CHECK(g.save.options.plush[1], 19);
-    android_menu_touch(&g, 875, 487);
+    tap_menu(&g, 875, 487);
     CHECK(g.phase == G_TITLE, 20);
     g.save.unlocked = 7;
     g.save.stars = 7;
     prepare();
     CHECK(count(446) == 1 && count(445) == 1 && count(432) == 3 && placed(7007, 48, 500), 21);
-    android_menu_touch(&g, 217, 426);
+    tap_menu(&g, 217, 426);
     CHECK(g.phase == G_INTRO && g.night == 6, 22);
     prepare();
     CHECK(count(335) == 1 && !count(302), 23);
     fresh();
     g.save.unlocked = 7;
-    android_menu_touch(&g, 248, 486);
+    tap_menu(&g, 248, 486);
     CHECK(g.phase == G_CUSTOM, 24);
     int ai = g.save.custom[0];
-    android_menu_touch(&g, 223, 374);
+    tap_menu(&g, 223, 374);
     CHECK(g.save.custom[0] == ai + 1, 25);
-    android_menu_touch(&g, 480, 486);
+    tap_menu(&g, 480, 486);
     CHECK(g.phase == G_INTRO && g.night == 7, 26);
     fresh();
     g.save.next_night = 5;
     game_input(&g, IN_OK, 0, 0);
     CHECK(g.phase == G_CONFIRM_NEW, 27);
-    android_menu_touch(&g, 149, 366);
+    tap_menu(&g, 149, 366);
     CHECK(g.phase == G_TITLE && g.save.next_night == 5 && g.selection == 1, 28);
     g.selection = 0;
     game_input(&g, IN_OK, 0, 0);
-    android_menu_touch(&g, 147, 426);
+    tap_menu(&g, 147, 426);
     CHECK(g.phase == G_NEWSPAPER && g.save.next_night == 1, 29);
     fresh();
     g.save.next_night = 5;
@@ -185,7 +205,9 @@ int run_android_checks(void) {
 static void night(void) {
     fresh();
     game_start(&g, 1);
-    game_input(&g, IN_OK, 0, 0);
+    game_view_prepare(&g, 0, 0, 0);
+    while (g.phase == G_INTRO)
+        game_tick(&g, 20);
     g.sound_count = 0;
 }
 static void view(void) {
@@ -239,10 +261,18 @@ int run_presentation_checks(void) {
     view();
     CHECK(!captions(407), 44);
     g.phase = G_WIN;
-    g.phase_ms = 5000;
+    g.phase_ms = WIN_ROLL_START_MS / 2;
+    view();
+    CHECK(count(350) && count(352) && count(194) && !count(351), 203);
+    g.phase_ms = WIN_CHEER_MS;
     view();
     CHECK(placed(351, 420, 224) && placed(352, 483, 224), 45);
     g.phase = G_DEAD;
+    g.phase_ms = 0;
+    game_input(&g, IN_OK, 0, 0);
+    view();
+    CHECK(g.phase == G_DEAD && count(scene_art(9, 0, 2000 / 22)) && !count(471), 199);
+    g.phase_ms = DEAD_STATIC_MS + DEAD_REVEAL_MS;
     view();
     CHECK(placed(471, 784, 497), 46);
     night();
@@ -348,7 +378,7 @@ int run_presentation_checks(void) {
     CHECK(count(37) == 1 && !count(41), 69);
     capture_resident_count = 0;
     view();
-    CHECK(capture_resident_count == 15 + CONTROL_TEXTURE_COUNT, 70);
+    CHECK(capture_resident_count == 16 + CONTROL_TEXTURE_COUNT, 70);
     capture_missing_handle = 41;
     view();
     int noise = scene_art(9, 0, 2000 / 22), opaque = 0;
@@ -363,7 +393,7 @@ int run_presentation_checks(void) {
     g.position[1] = 78;
     capture_resident_count = 0;
     view();
-    CHECK(capture_resident_count == 15 + CONTROL_TEXTURE_COUNT, 72);
+    CHECK(capture_resident_count == 16 + CONTROL_TEXTURE_COUNT, 72);
     night();
     view();
     CHECK(!count(109) && !count(47), 73);
@@ -532,10 +562,10 @@ int run_presentation_checks(void) {
     game_touch(&g, 40, 319, 1);
     CHECK(g.light[0] && g.sound_count == 1 && g.sounds[0].id == 1, 108);
     g.sound_count = 0;
-    game_touch(&g, 40, 319, 0);
+    game_touch(&g, 40, 350, 0);
     CHECK(g.light[0] && !g.sound_count, 136);
     g.pan = OFFICE_PAN_MAX;
-    game_touch(&g, 920, 319, 1);
+    game_touch(&g, 920, 350, 1);
     CHECK(g.light[1] && !g.light[0] && g.sound_count == 1 && g.sounds[0].id == 1, 109);
     night();
     g.monitor = 1;
@@ -592,14 +622,17 @@ int run_presentation_checks(void) {
     for (int i = 0; i < capture_count; ++i)
         if (capture_commands[i][0] == noise && capture_commands[i][5] == (int)0xffffffffu)
             opaque = 1;
-    CHECK(opaque && capture_focus_handle == cold, 120);
+    CHECK(!opaque && count(41) && count(scene_art(87, camera_map[3].label, 0)) &&
+              capture_focus_handle == cold, 120);
     g.elapsed = 12000;
     view();
     for (int i = 0; i < capture_count; ++i)
         if (capture_commands[i][0] == noise)
             CHECK((unsigned)capture_commands[i][5] != 0xffffffffu, 186);
-    CHECK(capture_focus_handle == cold, 187);
+    CHECK(capture_focus_handle == cold && count(41), 187);
     capture_missing_handle = -1;
+    view();
+    CHECK(count(cold) && count(scene_art(87, camera_map[10].label, 0)), 200);
     g.camera = 0;
     g.position[0] = 122;
     view();
@@ -687,6 +720,13 @@ int run_presentation_checks(void) {
     game_input(&g, 0, 0, 0);
     view();
     CHECK(count(monitor_bar), 193);
+    game_input(&g, IN_L, IN_L, 0);
+    g.monitor_ms = 0;
+    view();
+    CHECK(!count(monitor_bar), 201);
+    game_input(&g, 0, 0, 0);
+    view();
+    CHECK(count(monitor_bar), 202);
     g.phase = G_ENDING;
     g.phase_ms = ENDING_HOLD_MS + ENDING_FADE_MS / 2;
     game_touch(&g, 480, 270, 1);
@@ -767,6 +807,7 @@ int run_presentation_checks(void) {
     CHECK(count(500) == 1 && !count(507), 150);
     night();
     g.night = 5;
+    g.elapsed = 20;
     g.camera = 7;
     g.position[0] = g.position[2] = 81;
     g.camera_twitch = 24;

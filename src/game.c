@@ -35,6 +35,7 @@ static void phase(Game *g, int p) {
     g->phase_ms = 0;
     g->selection = 0;
     g->binding_capture = 0;
+    g->cinematic_tapped = 0;
 }
 static void title(Game *g) {
     int keep_music = g->phase == G_OPTIONS || g->phase == G_EXTRAS || g->phase == G_CUSTOM ||
@@ -443,7 +444,7 @@ static void start_pause(Game *g) {
 }
 static int office_pan_speed(unsigned held, int analog) {
     int direction = ((held & IN_RIGHT) != 0) - ((held & IN_LEFT) != 0);
-    return (direction ? direction * 127 : clamp(analog, -127, 127)) * 6;
+    return (direction ? direction * 127 : clamp(analog, -127, 127)) * 10;
 }
 static void tick_office_pan(Game *g, unsigned ms) {
     g->pan_fraction += g->pan_speed * (int)ms;
@@ -483,7 +484,10 @@ void game_input(Game *g, unsigned pressed, unsigned held, int analog) {
         return;
     }
     if (g->phase == G_PLAY) {
-        g->monitor_touch_held = (held & IN_TOUCH_MONITOR_HELD) != 0;
+        unsigned monitor_keys = control_input(g, CONTROL_MONITOR);
+        if (g->save.options.control_layout == CONTROL_CONTEXTUAL)
+            monitor_keys |= IN_L;
+        g->monitor_button_held = (held & (monitor_keys | IN_TOUCH_MONITOR_HELD)) != 0;
         if (!g->monitor && g->side_attack_armed)
             return;
         if (pressed & (IN_PAUSE | IN_HELP))
@@ -497,10 +501,7 @@ void game_input(Game *g, unsigned pressed, unsigned held, int analog) {
             phase(g, G_HELP);
             return;
         }
-        unsigned monitor_keys = IN_DIRECT_MONITOR | control_input(g, CONTROL_MONITOR);
-        if (g->save.options.control_layout == CONTROL_CONTEXTUAL)
-            monitor_keys |= IN_L;
-        int flip_monitor = !g->monitor_ms && (pressed & monitor_keys);
+        int flip_monitor = !g->monitor_ms && (pressed & (monitor_keys | IN_DIRECT_MONITOR));
         if (flip_monitor) {
             g->monitor ^= 1;
             g->monitor_ms = 1;
@@ -559,28 +560,15 @@ void game_input(Game *g, unsigned pressed, unsigned held, int analog) {
             start_pause(g);
         return;
     }
-    if (g->phase == G_INTRO || g->phase == G_NEWSPAPER) {
-        if (pressed & IN_OK) {
-            if (g->phase == G_NEWSPAPER)
-                game_start(g, 1);
-            else
-                play(g);
-        }
+    if (g->phase == G_NEWSPAPER || g->phase == G_ENDING) {
+        unsigned fade_start = g->phase == G_NEWSPAPER ? NEWSPAPER_DURATION_MS - NEWSPAPER_FADE_MS
+                                                       : ENDING_HOLD_MS;
+        if (pressed && g->phase_ms < fade_start - CINEMATIC_NUDGE_MS)
+            g->cinematic_tapped = 1;
         return;
     }
-    if (g->phase == G_SCARE || g->phase == G_WIN)
+    if (g->phase == G_INTRO || g->phase == G_SCARE || g->phase == G_WIN || g->phase == G_DEAD)
         return;
-    if (g->phase == G_ENDING) {
-        if ((pressed & IN_OK) && g->phase_ms >= ENDING_FADE_MS &&
-            g->phase_ms < ENDING_HOLD_MS)
-            g->phase_ms = ENDING_HOLD_MS;
-        return;
-    }
-    if (g->phase == G_DEAD) {
-        if (pressed & IN_OK)
-            title(g);
-        return;
-    }
     if (g->phase == G_HELP) {
         if (pressed & (IN_OK | IN_BACK | IN_HELP))
             phase(g, g->return_phase);
@@ -742,7 +730,7 @@ void game_tick(Game *g, unsigned ms) {
         return;
     }
     if (g->phase == G_NEWSPAPER) {
-        if (g->phase_ms >= NEWSPAPER_DURATION_MS)
+        if (g->phase_ms >= NEWSPAPER_DURATION_MS - CINEMATIC_NUDGE_MS * (unsigned)g->cinematic_tapped)
             game_start(g, 1);
         return;
     }
@@ -760,12 +748,14 @@ void game_tick(Game *g, unsigned ms) {
         return;
     }
     if (g->phase == G_DEAD) {
-        g->dead_random_ms += ms;
-        while (g->dead_random_ms >= 1000) {
-            g->dead_random_ms -= 1000;
-            g->dead_roll = 1 + (int)game_event_random(g, 10000);
+        if (g->phase_ms - ms < DEAD_STATIC_MS) {
+            g->dead_random_ms += ms;
+            while (g->dead_random_ms >= 1000) {
+                g->dead_random_ms -= 1000;
+                g->dead_roll = 1 + (int)game_event_random(g, 10000);
+            }
         }
-        if (g->phase_ms >= 10000) {
+        if (g->phase_ms >= DEAD_DURATION_MS) {
             if (g->dead_roll == 1)
                 creepy(g, 1);
             else
@@ -774,7 +764,7 @@ void game_tick(Game *g, unsigned ms) {
         return;
     }
     if (g->phase == G_WIN) {
-        if (g->phase_ms >= WIN_ROLL_MS && g->phase_ms - ms < WIN_ROLL_MS)
+        if (g->phase_ms >= WIN_CHEER_MS && g->phase_ms - ms < WIN_CHEER_MS)
             game_sound(g, 33, 3, 0, 80);
         if (g->phase_ms >= WIN_DURATION_MS) {
             if (g->night >= 5) {
@@ -786,7 +776,8 @@ void game_tick(Game *g, unsigned ms) {
         return;
     }
     if (g->phase == G_ENDING) {
-        if (g->phase_ms >= ENDING_HOLD_MS + ENDING_FADE_MS)
+        if (g->phase_ms >= ENDING_HOLD_MS + ENDING_FADE_MS -
+                               CINEMATIC_NUDGE_MS * (unsigned)g->cinematic_tapped)
             title(g);
         return;
     }

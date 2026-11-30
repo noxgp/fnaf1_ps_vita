@@ -6,7 +6,8 @@ static void fresh(int night) {
     game_defaults(&s);
     game_init(&g, &s, 12345);
     game_start(&g, night);
-    game_input(&g, IN_OK, 0, 0);
+    while (g.phase == G_INTRO)
+        game_tick(&g, 20);
     for (int a = 0; a < 4; ++a)
         g.ai[a] = 0;
     g.sound_count = 0;
@@ -96,6 +97,8 @@ int run_event_checks(void) {
     g.dead_random_ms = 980;
     g.event_rng = 22510;
     game_tick(&g, 20);
+    CHECK(g.phase == G_DEAD && g.dead_roll == 1, 159);
+    step(DEAD_DURATION_MS - DEAD_STATIC_MS);
     CHECK(g.phase == G_CREEPY_END, 19);
     fresh(1);
     g.phase = G_DEAD;
@@ -103,6 +106,8 @@ int run_event_checks(void) {
     g.dead_random_ms = 0;
     g.dead_roll = 2;
     game_tick(&g, 20);
+    CHECK(g.phase == G_DEAD && g.dead_roll == 2, 160);
+    step(DEAD_DURATION_MS - DEAD_STATIC_MS);
     CHECK(g.phase == G_TITLE, 20);
     fresh(1);
     g.event_rng = 10;

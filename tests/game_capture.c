@@ -83,7 +83,8 @@ int capture_case(int which) {
     game_defaults(&s);
     game_init(&g, &s, 12345);
     game_start(&g, 1);
-    game_input(&g, IN_OK, 0, 0);
+    while (g.phase == G_INTRO)
+        game_tick(&g, 20);
     if (which == 0)
         g.phase = G_TITLE;
     if (which == 2) {
