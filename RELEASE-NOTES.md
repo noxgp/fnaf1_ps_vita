@@ -1,3 +1,21 @@
+# Update 9 (v1.0.9)
+
+Vita app version `00.31` · Title ID `FNAFSCN01`
+
+Thanks to everyone who tested Update 8 and shared screenshots and gameplay reports.
+
+- Smoothed the Strong panorama projection to reduce jagged edges on office doors, fixtures and camera feeds.
+- Preloaded the first two frames of the four regular jumpscares before each night and prioritized upcoming frames during playback. Jumpscare lengths now follow each animation's frame timing.
+- Kept the white transition bars visible across rapid camera changes. Normal switches show the selected feed with the bars, and interference still plays when an animatronic moves.
+
+### Installation
+
+Install the new VPK over the existing release in VitaShell. Keep `ux0:data/fnaf1/` and your saves. For a fresh installation, use the Data Tool with your own supported Android 2.0.7 copy. [Installation guide](https://github.com/noxgp/fnaf1_ps_vita#installation)
+
+Automated regression and VPK checks passed. [Testing details](https://github.com/noxgp/fnaf1_ps_vita/blob/v1.0.9/docs/TESTING.md#update-9-v109--app_ver-0031)
+
+---
+
 # Update 8 (v1.0.8)
 
 Vita app version `00.30` · Title ID `FNAFSCN01`

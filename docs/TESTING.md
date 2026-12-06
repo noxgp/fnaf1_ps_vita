@@ -1,5 +1,11 @@
 # Release validation
 
+## Update 9 (v1.0.9 / APP_VER 00.31)
+
+- The 18 Python format and compiler tests and ARM core, renderer, asset reader, audio and UI regressions passed.
+- Regression checks cover the panorama mesh, rapid CAM 1A → CAM 1B → CAM 1A switches, and jumpscare opening frames and timing.
+- The release VPK passed archive and metadata verification.
+
 ## Update 8 (v1.0.8 / APP_VER 00.30)
 
 - Python format tests and ARM core, renderer, asset reader, audio and UI regressions passed. The release VPK passed its archive and metadata checks.

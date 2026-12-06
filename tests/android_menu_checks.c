@@ -322,7 +322,7 @@ int run_presentation_checks(void) {
     g.monitor = 1;
     game_touch(&g, 268, 183, 1);
     CHECK(g.sound_count == 3, 58);
-    extern int capture_missing_handle, capture_resident_count;
+    extern int capture_missing_handle, capture_missing_secondary, capture_resident_count;
     for (int k = 0; k < 4; ++k) {
         g.phase = G_SCARE;
         g.killer = k;
@@ -337,9 +337,14 @@ int run_presentation_checks(void) {
         view();
         CHECK(count(a->frames[f - 1]) && !count(591), 155);
         capture_missing_handle = a->frames[0];
+        g.phase_ms = 0;
+        view();
+        CHECK(!game_view_loading(&g) && count(a->frames[1]) && !count(591), 217);
+        capture_missing_secondary = a->frames[1];
         view();
         CHECK(game_view_loading(&g) && capture_focus_handle == a->frames[0], 156);
         capture_missing_handle = -1;
+        capture_missing_secondary = -1;
     }
     night();
     TouchArea area = {20, 30, 1939, 1117};
@@ -685,6 +690,9 @@ int run_presentation_checks(void) {
     game_select_camera(&g, 1);
     view();
     CHECK(count(dining) && !count(stage) && count(607), 213);
+    game_select_camera(&g, 0);
+    view();
+    CHECK(count(stage) && !count(dining) && count(608) && !count(607), 218);
     night();
     g.door[0] = g.door[1] = 1;
     g.door_ms[0] = g.door_ms[1] = 76;
@@ -861,7 +869,8 @@ int run_presentation_checks(void) {
     int freddy = scene_art(51, 64, 0);
     capture_missing_handle = chica;
     view();
-    CHECK(capture_warmed[chica] && capture_warmed[scare_animation(3)->frames[1]] &&
+    CHECK(capture_warmed[chica] && capture_demanded[scare_animation(3)->frames[1]] &&
+              capture_warmed[scare_animation(3)->frames[2]] &&
               capture_prefetched[scene_art(51, 51, 27)] &&
               !capture_warmed[scene_art(51, 51, 27)],
           160);

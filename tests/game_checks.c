@@ -402,13 +402,21 @@ int run_game_checks(void) {
     CHECK(vertices == PERSPECTIVE_VERTICES && mesh[0].x == 0 && mesh[vertices - 1].x == 960 &&
               mesh[0].u == .1f && mesh[vertices - 1].u == .9f,
           100);
-    for (int i = 0; i < PERSPECTIVE_VERTICES; i += 2) {
-        CHECK(mesh[i].x == mesh[i + 1].x && mesh[i].y < mesh[i + 1].y && mesh[i].v == 0 &&
-                  mesh[i + 1].v == 1,
-              101);
-        CHECK(mesh[i].y <= 2 && mesh[i + 1].y >= 542, 102);
-        if (i)
-            CHECK(mesh[i].x > mesh[i - 2].x, 103);
+    for (unsigned band = 0; band < PERSPECTIVE_BANDS; ++band) {
+        unsigned begin = band * (PERSPECTIVE_ROW_VERTICES + 2);
+        unsigned end = begin + PERSPECTIVE_ROW_VERTICES;
+        for (unsigned i = begin; i < end; i += 2) {
+            CHECK(mesh[i].x == mesh[i + 1].x && mesh[i].y < mesh[i + 1].y &&
+                      mesh[i + 1].v > mesh[i].v && mesh[i + 1].v - mesh[i].v <= .06f,
+                  101);
+            if (i > begin)
+                CHECK(mesh[i].x > mesh[i - 2].x, 103);
+        }
+        if (band)
+            CHECK(mesh[begin - 2].x == mesh[begin - 3].x &&
+                      mesh[begin - 2].y == mesh[begin - 3].y &&
+                      mesh[begin - 1].x == mesh[begin].x && mesh[begin - 1].y == mesh[begin].y,
+                  102);
     }
     CHECK(office_height_scale(0, 480, PANORAMA_STRONG) ==
               office_height_scale(960, 480, PANORAMA_STRONG) &&
@@ -424,7 +432,7 @@ int run_game_checks(void) {
     CHECK(patch_vertices < vertices && patch_vertices > 4 && patch[0].u == 0 &&
               patch[patch_vertices - 1].u == 1,
           254);
-    for (unsigned i = 2; i + 2 < patch_vertices; i += 2) {
+    for (unsigned i = 2; i < patch_vertices && patch[i].v == 0 && patch[i].u < 1; i += 2) {
         unsigned base = (unsigned)(patch[i].x / 30.0f) * 2;
         CHECK(patch[i].x == mesh[base].x && patch[i].y == mesh[base].y &&
                   patch[i + 1].y == mesh[base + 1].y,
@@ -603,7 +611,9 @@ int run_game_checks(void) {
     game_tick(&g, 20);
     CHECK(g.phase == G_SCARE && g.killer == SCARE_POWER_OUT && g.sounds[g.sound_count - 1].id == 15,
           159);
-    CHECK(scare_duration(SCARE_POWER_OUT) == 584 && scare_duration(0) == 1700, 160);
+    CHECK(scare_duration(SCARE_POWER_OUT) == 584 && scare_duration(0) == 1034 &&
+              scare_duration(1) == 978 && scare_duration(2) == 1078 && scare_duration(3) == 600,
+          160);
     const ScareAnimation *outage = scare_animation(SCARE_POWER_OUT);
     CHECK(outage && outage->count == 21 && outage->frames[0] == 388 && outage->frames[20] == 325 &&
               !outage->loop,
@@ -699,7 +709,7 @@ int run_game_checks(void) {
     CHECK(g.camera_cut_ms == CAMERA_CUT_MS && !g.static_ms, 180);
     g.camera_cut_ms -= 60;
     game_select_camera(&g, 0);
-    CHECK(g.camera == 0 && g.camera_cut_ms == CAMERA_CUT_MS - 60, 258);
+    CHECK(g.camera == 0 && g.camera_cut_ms == CAMERA_STRIPED_CUT_MS, 258);
     game_select_camera(&g, 10);
     g.pan = 0;
     game_input(&g, IN_R, 0, 0);

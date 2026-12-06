@@ -10,8 +10,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from generate_public_art import prepare
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.0.8'
-APP_VERSION = '00.30'
+VERSION = '1.0.9'
+APP_VERSION = '00.31'
 APP_TITLE = "Five Nights at Freddy's"
 NAME = f'FNAF1-Vita-v{VERSION}.vpk'
 LIVEAREA = 'sce_sys/livearea/contents/'

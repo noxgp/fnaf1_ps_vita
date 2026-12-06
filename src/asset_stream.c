@@ -192,13 +192,15 @@ static int read_asset(int handle, AssetBuffer *b) {
             return -2;
         }
         /* Bilinear reduction on the I/O worker; never on the render thread. */
+        unsigned sample_x[4096];
+        for (unsigned x = 0; x < b->width; ++x)
+            sample_x[x] = (2 * x + 1) * source_width * 128 / b->width - 128;
         for (unsigned y = 0; y < b->height; ++y) {
             unsigned fy = (2 * y + 1) * source_height * 128 / b->height - 128, sy = fy >> 8,
                      wy = fy & 255;
             unsigned next_y = sy + 1 < source_height ? sy + 1 : sy;
             for (unsigned x = 0; x < b->width; ++x) {
-                unsigned fx = (2 * x + 1) * source_width * 128 / b->width - 128, sx = fx >> 8,
-                         wx = fx & 255;
+                unsigned fx = sample_x[x], sx = fx >> 8, wx = fx & 255;
                 unsigned next_x = sx + 1 < source_width ? sx + 1 : sx;
                 const unsigned char *a = b->pixels + (sy * source_width + sx) * 4,
                                     *c = b->pixels + (next_y * source_width + sx) * 4;

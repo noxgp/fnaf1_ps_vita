@@ -325,7 +325,7 @@ int run_checks(void) {
     }
     gpu_queue_prepare();
     CHECK(gpu_texture_ready(4255) && !gpu_asset_errors(), 16);
-    gpu_mark_camera_feed(3502);
+    gpu_mark_streamed_texture(3502);
     gpu_queue_resident(3502);
     ready[3502] = 1;
     cdram_unavailable = 1;

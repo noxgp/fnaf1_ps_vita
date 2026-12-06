@@ -37,6 +37,7 @@ void gpu_queue_image(int handle, float x, float y, float w, float h, unsigned co
     p[6] = perspective;
 }
 int capture_missing_handle = -1, capture_resident_count;
+int capture_missing_secondary = -1;
 void gpu_queue_prefetch(int handle) {
     if (handle >= 0 && handle < 8192)
         capture_prefetched[handle] = 1;
@@ -55,13 +56,13 @@ void gpu_queue_focus(int handle) {
     if (handle >= 0 && handle < 8192)
         capture_demanded[handle] = 1;
 }
-void gpu_mark_camera_feed(int handle) {
+void gpu_mark_streamed_texture(int handle) {
     (void)handle;
 }
 void gpu_queue_prepare(void) {
 }
 int gpu_texture_ready(int handle) {
-    return handle != capture_missing_handle;
+    return handle >= 0 && handle != capture_missing_handle && handle != capture_missing_secondary;
 }
 int gpu_texture_failed(int handle) {
     (void)handle;

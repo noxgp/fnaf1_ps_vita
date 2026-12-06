@@ -6,11 +6,11 @@ The port uses a game-specific native runtime written in C, with GXM rendering an
 
 **This repository contains no game files.** You need your own legally obtained copy of the FNaF 1 Android APK.
 
-**Latest release** · `v1.0.8 (Update 8)` · **Vita application version** · `00.30` · **Title ID** · `FNAFSCN01`
+**Latest release** · `v1.0.9 (Update 9)` · **Vita application version** · `00.31` · **Title ID** · `FNAFSCN01`
 
-[Download Update 8](https://github.com/noxgp/fnaf1_ps_vita/releases/tag/v1.0.8) · [Update 8 notes](RELEASE-NOTES.md#update-8-v108) · [Testing details](docs/TESTING.md#update-8-v108--app_ver-0030)
+[Download Update 9](https://github.com/noxgp/fnaf1_ps_vita/releases/tag/v1.0.9) · [Update 9 notes](RELEASE-NOTES.md#update-9-v109) · [Testing details](docs/TESTING.md#update-9-v109--app_ver-0031)
 
-The maintainer tested Update 8 on a PS Vita. The build also passed automated regression checks.
+Update 9 passed automated regression checks.
 
 ## Features
 
@@ -30,7 +30,7 @@ Open **Options → Vita Options → Controls** to choose a layout:
 - **Classic** uses L/R for the left/right doors, Square/Circle for the left/right lights, and Cross for the monitor.
 - **Custom** lets you assign L, R or the four face buttons to actions. Select an action with Cross and press a button to assign it. Left/Right cycles through the choices, including Unassigned. Assigning an occupied button swaps it with the previous binding. D-pad, Start, Select and touch keep their usual actions.
 
-**Vita Options** also includes **Panorama strength** and **Diagnostics**. **Soft** uses the Update 7 curve. **Strong** uses the Update 8 curve. The **Perspective** switch in **Options** enables the selected curve.
+**Vita Options** also includes **Panorama strength** and **Diagnostics**. **Soft** uses the Update 7 curve. **Strong** uses a more pronounced curve. The **Perspective** switch in **Options** enables the selected curve.
 
 | Where | Contextual button | Action |
 |---|---|---|

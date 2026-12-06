@@ -31,7 +31,7 @@ void gpu_queue_prefetch(int handle);
 void gpu_queue_resident(int handle);
 void gpu_queue_focus(int handle);
 void gpu_queue_warm(int handle);
-void gpu_mark_camera_feed(int handle);
+void gpu_mark_streamed_texture(int handle);
 void gpu_queue_prepare(void);
 int gpu_queue_draw_ready(void);
 void gpu_queue_draw(void);

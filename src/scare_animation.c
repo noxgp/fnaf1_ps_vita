@@ -12,9 +12,12 @@ const ScareAnimation *scare_animation(int killer) {
                                        : 0;
 }
 unsigned scare_duration(int killer) {
-    return killer == SCARE_POWER_OUT
-               ? (POWER_OUT_COUNT * 100000u + POWER_OUT_SPEED * 60 - 1) / (POWER_OUT_SPEED * 60)
-               : 1700;
+    const ScareAnimation *a = scare_animation(killer);
+    if (!a)
+        return 1700;
+    unsigned cycles = a->loop ? 4 : 1;
+    unsigned rate = a->speed * 60;
+    return (a->count * cycles * 100000u + rate - 1) / rate;
 }
 int scare_frame(int killer, unsigned ms) {
     const ScareAnimation *a = scare_animation(killer);

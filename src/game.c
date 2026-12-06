@@ -243,8 +243,7 @@ void game_select_camera(Game *g, int camera) {
         return;
     g->camera = camera;
     g->camera_selected_ms = g->elapsed;
-    if (!g->camera_cut_ms)
-        g->camera_cut_ms = CAMERA_CUT_MS;
+    g->camera_cut_ms = g->camera_cut_ms ? CAMERA_STRIPED_CUT_MS : CAMERA_CUT_MS;
     g->static_ms = 0;
     game_sound(g, 11, 7, 0, 60);
 }
