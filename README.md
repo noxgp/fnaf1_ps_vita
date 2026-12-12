@@ -51,6 +51,8 @@ In Extras, Unlimited Power, Fast Nights and Radar disable progress and stars for
 
 ## Installation
 
+> **No computer?** You can do everything with an Android phone: see [PHONE-INSTALL.md](PHONE-INSTALL.md).
+
 1. Download the VPK. You need a homebrew-enabled PS Vita with VitaShell. [Latest release](https://github.com/noxgp/fnaf1_ps_vita/releases/latest)
 2. Use the FNaF 1 Android APK from your own purchase. The Data Tool accepts one Android 2.0.7 data revision and checks that `res/raw/application.ccn` has SHA-256 `70a1ec40284d4f5232d0ecedcbd94a68c51cd937983ad17d2cbf329aad35b6d4`.
 3. Prepare the data on your computer using the instructions below.
